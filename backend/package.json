@@ -10,19 +10,25 @@
     "autorizar-drive": "node scripts/google-drive-oauth.js",
     "reparar-texto": "node scripts/reparar-texto.js"
   },
+  "engines": {
+    "node": ">=20.16.0 <21 || >=22.3.0"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
     "docx": "^9.5.1",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "googleapis": "^150.0.1",
+    "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.13.0",
+    "pdf-parse": "^2.4.5",
     "pg": "^8.23.0",
-    "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.2"
+    "resend": "^6.38.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

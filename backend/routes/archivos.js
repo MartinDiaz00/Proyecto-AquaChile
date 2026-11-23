@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../db");
-const { Document, HeadingLevel, Packer, Paragraph, TextRun } = require("docx");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { GoogleDriveError, subirArchivo, eliminarArchivo } = require("../services/googleDrive");
+const { crearCvDocx } = require("../services/cvDocument");
 
 const EDITORES = ["Administrador académico", "Analista de Reclutamiento"];
 const MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -29,18 +29,13 @@ function contenidoCvValido(contenido, tipoContenido) {
   return false;
 }
 
-function crearParrafos(texto) {
-  return String(texto || "")
-    .split(/\r?\n/)
-    .map((linea) => new Paragraph(linea || " "));
-}
-
 router.use(authenticateToken);
 
 router.get("/cvs", requireRole(...EDITORES), async (_req, res) => {
   try {
     const resultado = await pool.query(
-      `SELECT id, candidato_id, drive_item_id, nombre_archivo, web_url, storage_provider, creado_en
+      `SELECT id, candidato_id, drive_item_id, nombre_archivo, web_url, tipo_contenido,
+              tamano_bytes, storage_provider, creado_en
        FROM archivos_candidato
        ORDER BY candidato_id, creado_en DESC`
     );
@@ -101,7 +96,8 @@ router.post(
           `INSERT INTO archivos_candidato
              (candidato_id, drive_item_id, nombre_archivo, web_url, tipo_contenido, tamano_bytes, storage_provider)
            VALUES ($1, $2, $3, $4, $5, $6, 'google_drive')
-           RETURNING id, candidato_id, drive_item_id, nombre_archivo, web_url, storage_provider, creado_en`,
+           RETURNING id, candidato_id, drive_item_id, nombre_archivo, web_url, tipo_contenido,
+                     tamano_bytes, storage_provider, creado_en`,
           [candidatoId, archivo.id, archivo.name, archivo.webUrl, tipoContenido, req.body.length]
         );
         return res.status(201).json(guardado.rows[0]);
@@ -148,26 +144,7 @@ router.post(
         });
       }
 
-      const secciones = [
-        new Paragraph({ text: candidato.nombre, heading: HeadingLevel.TITLE }),
-        new Paragraph({
-          children: [
-            new TextRun(candidato.correo),
-            ...(candidato.telefono ? [new TextRun(` | ${candidato.telefono}`)] : []),
-          ],
-        }),
-        new Paragraph({ text: "Perfil profesional", heading: HeadingLevel.HEADING_1 }),
-        ...crearParrafos(candidato.perfil_profesional || "Información no ingresada."),
-        new Paragraph({ text: "Educación y certificaciones", heading: HeadingLevel.HEADING_1 }),
-        ...crearParrafos(candidato.educacion || "Información no ingresada."),
-        new Paragraph({ text: "Habilidades", heading: HeadingLevel.HEADING_1 }),
-        ...crearParrafos(candidato.habilidades || "Información no ingresada."),
-        new Paragraph({ text: "Postulación", heading: HeadingLevel.HEADING_1 }),
-        new Paragraph({ text: `Cargo: ${candidato.cargo_postulado}` }),
-        new Paragraph({ text: `Familia de cargo: ${candidato.familia_cargo}` }),
-      ];
-      const documento = new Document({ sections: [{ children: secciones }] });
-      const contenido = await Packer.toBuffer(documento);
+      const contenido = await crearCvDocx(candidato);
       const nombre = `CV_AquaChile_${candidato.id}.docx`;
       const archivo = await subirArchivo({
         carpeta: "cvs",
@@ -187,7 +164,8 @@ router.post(
            web_url = EXCLUDED.web_url,
            tipo_contenido = EXCLUDED.tipo_contenido,
            tamano_bytes = EXCLUDED.tamano_bytes
-         RETURNING id, candidato_id, nombre_archivo, web_url, storage_provider, creado_en`,
+         RETURNING id, candidato_id, drive_item_id, nombre_archivo, web_url, tipo_contenido,
+                   tamano_bytes, storage_provider, creado_en`,
         [candidato.id, archivo.id, archivo.name, archivo.webUrl, MIME_DOCX, contenido.length]
       );
       return res.status(201).json(guardado.rows[0]);

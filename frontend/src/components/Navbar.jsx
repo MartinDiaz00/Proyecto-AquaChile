@@ -20,7 +20,11 @@ function Navbar() {
   const enlacesBase = [
     { to: "/", label: "Dashboard", icon: "bi-speedometer2", exacto: true, mostrar: true },
     { to: "/candidatos", label: "Candidatos", icon: "bi-people-fill", exacto: false, mostrar: permisos.candidatos },
+    { to: "/mapa-talento", label: "Mapa de talento", icon: "bi-diagram-3-fill", exacto: false, mostrar: permisos.candidatos },
+    { to: "/planilla-inteligente", label: "Planilla inteligente", icon: "bi-file-earmark-spreadsheet-fill", exacto: false, mostrar: permisos.candidatos },
     { to: "/solicitudes", label: "Solicitudes", icon: "bi-clipboard-check-fill", exacto: false, mostrar: permisos.solicitudes },
+    { to: "/calendario", label: "Agenda", icon: "bi-calendar-event-fill", exacto: false, mostrar: permisos.solicitudes },
+    { to: "/contacto", label: "Contacto", icon: "bi-envelope-paper-fill", exacto: false, mostrar: true },
     { to: "/usuarios", label: "Usuarios", icon: "bi-person-gear", exacto: false, mostrar: permisos.usuarios },
   ];
   const enlaces = enlacesBase.filter((enlace) => enlace.mostrar);
@@ -49,13 +53,13 @@ function Navbar() {
           <i className={`bi ${abierto ? "bi-x-lg" : "bi-list"} text-white fs-3`}></i>
         </button>
 
-        <div className="d-none d-lg-flex align-items-center gap-2">
+        <div className="d-none d-lg-flex align-items-center gap-1">
           {enlaces.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.exacto}
-              className="nav-link px-3 py-2 rounded d-flex align-items-center gap-2 text-white"
+              className="nav-link px-2 py-2 rounded d-flex align-items-center gap-2 text-white text-nowrap small"
               style={({ isActive }) => ({ backgroundColor: isActive ? "rgba(255,255,255,0.18)" : "transparent", fontWeight: isActive ? 600 : 400 })}
             >
               <i className={`bi ${link.icon}`}></i>{link.label}

@@ -20,7 +20,14 @@ function Candidatos() {
   const [subiendoCvId, setSubiendoCvId] = useState(null);
   const [generandoCvId, setGenerandoCvId] = useState(null);
   const [eliminandoCvId, setEliminandoCvId] = useState(null);
+  const [analizandoCvId, setAnalizandoCvId] = useState(null);
+  const [analisisCv, setAnalisisCv] = useState(null);
   const [subiendoReporte, setSubiendoReporte] = useState(false);
+  const [buscandoDuplicados, setBuscandoDuplicados] = useState(false);
+  const [duplicados, setDuplicados] = useState(null);
+  const [errorDuplicados, setErrorDuplicados] = useState("");
+  const [generandoEntrevistaId, setGenerandoEntrevistaId] = useState(null);
+  const [guiaEntrevista, setGuiaEntrevista] = useState(null);
 
   const formVacio = {
     nombre: "",
@@ -180,6 +187,52 @@ function Candidatos() {
     }
   };
 
+  const analizarCv = async (candidatoId, archivo) => {
+    setAnalizandoCvId(archivo.id);
+    setAnalisisCv(null);
+    try {
+      const response = await apiFetch("/ia/analizar-cv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidatoId, archivoId: archivo.id }),
+      });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || "No se pudo analizar el CV.");
+      setAnalisisCv({ candidatoId, archivoId: archivo.id, ...data });
+    } catch (error) {
+      mostrarToast(error.message, "error");
+    } finally {
+      setAnalizandoCvId(null);
+    }
+  };
+
+  const revisarSugerenciasCv = (candidato, sugerencias) => {
+    const textoActual = [candidato.perfilProfesional, candidato.educacion, candidato.habilidades]
+      .some((texto) => String(texto || "").trim());
+    if (
+      (mostrarForm || textoActual) &&
+      !window.confirm(
+        "Se abrirá el formulario del candidato con las propuestas de IA. Revisa las citas y los campos antes de guardar; los cambios no se guardan automáticamente. ¿Continuar?"
+      )
+    ) {
+      return;
+    }
+
+    setForm({
+      nombre: candidato.nombre,
+      correo: candidato.correo,
+      telefono: candidato.telefono || "",
+      cargoPostulado: candidato.cargoPostulado || "",
+      familiaCargo: candidato.familiaCargo || "",
+      perfilProfesional: sugerencias.perfilProfesional.texto || candidato.perfilProfesional || "",
+      educacion: sugerencias.educacion.texto || candidato.educacion || "",
+      habilidades: sugerencias.habilidades.texto || candidato.habilidades || "",
+    });
+    setErrores({});
+    setEditandoId(candidato.id);
+    setMostrarForm(true);
+  };
+
   const generarCv = async (candidato) => {
     if (!candidato.perfilProfesional && !candidato.educacion && !candidato.habilidades) {
       mostrarToast("Completa el perfil, la educación o las habilidades al editar el candidato antes de generar el CV.", "error");
@@ -273,6 +326,38 @@ function Candidatos() {
     }
   };
 
+  const revisarDuplicados = async () => {
+    setBuscandoDuplicados(true);
+    setErrorDuplicados("");
+    try {
+      const response = await apiFetch("/ia/posibles-duplicados", { method: "POST" });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || data.mensaje || "No se pudieron revisar los duplicados.");
+      setDuplicados(data.pares);
+    } catch (error) {
+      setErrorDuplicados(error.message || "No se pudieron revisar posibles duplicados.");
+    } finally {
+      setBuscandoDuplicados(false);
+    }
+  };
+
+  const generarGuiaEntrevista = async (candidato) => {
+    setGenerandoEntrevistaId(candidato.id);
+    setGuiaEntrevista(null);
+    try {
+      const response = await apiFetch(`/ia/entrevista-candidatos/${candidato.id}`, { method: "POST" });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || "No se pudo preparar la guía de entrevista.");
+      setGuiaEntrevista({ candidatoId: candidato.id, secciones: data.secciones || [] });
+    } catch (error) {
+      mostrarToast(error.message, "error");
+    } finally {
+      setGenerandoEntrevistaId(null);
+    }
+  };
+
+  const candidatoPorId = new Map(candidatos.map((candidato) => [candidato.id, candidato]));
+
   const candidatosFiltrados = candidatos.filter((c) => {
     const texto = busqueda.toLowerCase();
     return (
@@ -286,7 +371,7 @@ function Candidatos() {
     <div className="container mt-4">
       {/* Header con gradiente */}
       <div className="candidatos-header">
-        <div className="d-flex justify-content-between align-items-center">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
           <div>
             <h2>
               <i className="bi bi-people-fill me-2"></i>Candidatos
@@ -295,6 +380,16 @@ function Candidatos() {
           </div>
           {permisos.candidatos && (
             <div className="d-flex flex-wrap gap-2 justify-content-end">
+              <button
+                type="button"
+                className="btn btn-outline-light"
+                disabled={buscandoDuplicados || candidatos.length < 2}
+                onClick={revisarDuplicados}
+                title={candidatos.length < 2 ? "Se necesitan al menos dos candidatos." : "Buscar posibles registros repetidos con IA local"}
+              >
+                <i className={`bi ${buscandoDuplicados ? "bi-arrow-repeat" : "bi-person-exclamation"} me-1`}></i>
+                {buscandoDuplicados ? "Revisando..." : "Revisar duplicados"}
+              </button>
               <button
                 className="btn btn-outline-light"
                 disabled={subiendoReporte || candidatos.length === 0}
@@ -314,6 +409,14 @@ function Candidatos() {
           )}
         </div>
       </div>
+
+      {permisos.candidatos && (
+        <div className="alert alert-info py-2" role="note">
+          <i className="bi bi-shield-check me-2"></i>
+          La revisión compara datos identificatorios y profesionales con el servidor Ollama configurado
+          (local por defecto). Solo sugiere coincidencias: no combina ni modifica registros.
+        </div>
+      )}
 
       {/* Formulario dentro de card */}
       {mostrarForm && (
@@ -469,6 +572,67 @@ function Candidatos() {
         </div>
       </div>
 
+      {errorDuplicados && <div className="alert alert-danger" role="alert">{errorDuplicados}</div>}
+      {duplicados && (
+        <section className="duplicados-panel mb-4" aria-labelledby="titulo-duplicados">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h3 id="titulo-duplicados" className="h5 mb-1">
+                <i className="bi bi-person-exclamation me-2"></i>Posibles candidatos duplicados
+              </h3>
+              <p className="small text-muted mb-0">
+                Revisión local con Ollama de nombre, correo, teléfono y similitud profesional.
+                Los datos se procesan en este equipo. Son sugerencias: confirma manualmente antes de corregir registros.
+              </p>
+            </div>
+            <button type="button" className="btn-close" aria-label="Cerrar resultados" onClick={() => setDuplicados(null)}></button>
+          </div>
+
+          {duplicados.length === 0 ? (
+            <div className="alert alert-success mb-0">No se encontraron pares con similitud suficiente en los datos revisados.</div>
+          ) : (
+            <div className="row g-3">
+              {duplicados.map((par, indice) => {
+                const candidatoA = candidatoPorId.get(par.candidatoA);
+                const candidatoB = candidatoPorId.get(par.candidatoB);
+                if (!candidatoA || !candidatoB) return null;
+                return (
+                  <div className="col-12" key={`${par.candidatoA}-${par.candidatoB}-${indice}`}>
+                    <article className="duplicados-par">
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <span className={`badge ${par.nivel === "alta" ? "text-bg-danger" : "text-bg-warning"}`}>
+                          Similitud {par.nivel}
+                        </span>
+                        <span className="small text-muted">Posible coincidencia; requiere revisión humana</span>
+                      </div>
+                      <div className="row g-3">
+                        {[candidatoA, candidatoB].map((candidato) => (
+                          <div className="col-md-6" key={candidato.id}>
+                            <div className="duplicados-candidato">
+                              <h4 className="h6 mb-2"><TextoSano valor={candidato.nombre} /></h4>
+                              <div className="small text-muted">{candidato.correo || "Sin correo"}</div>
+                              <div className="small text-muted">{candidato.telefono || "Sin teléfono"}</div>
+                              <div className="small mt-1">
+                                {[candidato.cargoPostulado, candidato.familiaCargo].filter(Boolean).join(" · ") || "Cargo no indicado"}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {par.motivos.length > 0 && (
+                        <ul className="small mt-3 mb-0">
+                          {par.motivos.map((motivo, motivoIndice) => <li key={`${motivo}-${motivoIndice}`}>{motivo}</li>)}
+                        </ul>
+                      )}
+                    </article>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Lista de candidatos como tarjetas */}
       {candidatosFiltrados.length === 0 ? (
         <div className="estado-vacio">
@@ -534,6 +698,15 @@ function Candidatos() {
                   <div className="mt-3 pt-3 border-top">
                     <button
                       type="button"
+                      className="btn btn-sm btn-outline-secondary me-2 mb-2"
+                      disabled={generandoEntrevistaId === c.id}
+                      onClick={() => generarGuiaEntrevista(c)}
+                    >
+                      <i className="bi bi-chat-square-text me-1"></i>
+                      {generandoEntrevistaId === c.id ? "Preparando entrevista..." : "Generar entrevista con IA"}
+                    </button>
+                    <button
+                      type="button"
                       className="btn btn-sm btn-outline-success me-2"
                       disabled={generandoCvId === c.id}
                       onClick={() => generarCv(c)}
@@ -555,12 +728,31 @@ function Candidatos() {
                     {archivosCv
                       .filter((archivo) => archivo.candidato_id === c.id)
                       .map((archivo) => (
-                        <div key={archivo.id} className="d-flex align-items-center justify-content-between gap-2 mt-2 small">
+                        <div key={archivo.id} className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 small">
                           <a href={archivo.web_url} target="_blank" rel="noreferrer" className="text-truncate">
                             <i className="bi bi-file-earmark-person me-1"></i>{archivo.nombre_archivo}
                           </a>
                           {archivo.storage_provider !== "google_drive" && (
                             <span className="text-muted flex-shrink-0">OneDrive (anterior)</span>
+                          )}
+                          {archivo.storage_provider === "google_drive" && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-primary flex-shrink-0"
+                              title={archivo.tipo_contenido === "application/msword"
+                                ? "Convierte el archivo DOC a PDF o DOCX para analizarlo"
+                                : "Extraer propuestas profesionales con IA local"}
+                              disabled={
+                                analizandoCvId === archivo.id ||
+                                ![
+                                  "application/pdf",
+                                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                ].includes(archivo.tipo_contenido)
+                              }
+                              onClick={() => analizarCv(c.id, archivo)}
+                            >
+                              {analizandoCvId === archivo.id ? "Analizando..." : "Analizar con IA"}
+                            </button>
                           )}
                           <button
                             type="button"
@@ -571,9 +763,80 @@ function Candidatos() {
                           >
                             <i className="bi bi-trash"></i>
                           </button>
+                          {analisisCv?.archivoId === archivo.id && (
+                            <section className="w-100 mt-2 rounded border bg-light p-2" aria-live="polite">
+                              <p className="small mb-2">
+                                Propuestas de IA con citas del CV. Se procesa localmente y no se guarda nada hasta que revises y guardes el formulario.
+                              </p>
+                              {analisisCv.advertencia && (
+                                <div className="alert alert-warning py-2 small">{analisisCv.advertencia}</div>
+                              )}
+                              {[
+                                ["perfilProfesional", "Perfil profesional"],
+                                ["educacion", "Educación y certificaciones"],
+                                ["habilidades", "Habilidades"],
+                              ].map(([campo, etiqueta]) => {
+                                const propuesta = analisisCv.sugerencias[campo];
+                                return (
+                                  <div className="small mb-2" key={campo}>
+                                    <strong>{etiqueta}:</strong>{" "}
+                                    {propuesta.texto || "No se encontró información con citas verificables."}
+                                    {propuesta.evidencias.length > 0 && (
+                                      <ul className="mb-0 mt-1">
+                                        {propuesta.evidencias.map((evidencia, indice) => (
+                                          <li key={`${campo}-${indice}`}>Cita del CV: “{evidencia}”</li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary mt-1"
+                                disabled={!Object.values(analisisCv.sugerencias).some((propuesta) => propuesta.texto)}
+                                onClick={() => revisarSugerenciasCv(c, analisisCv.sugerencias)}
+                              >
+                                Revisar en el formulario
+                              </button>
+                            </section>
+                          )}
                         </div>
                       ))}
                   </div>
+                )}
+
+                {guiaEntrevista?.candidatoId === c.id && (
+                  <section className="mt-3 rounded border bg-light p-3" aria-live="polite">
+                    <div className="d-flex justify-content-between align-items-start gap-2">
+                      <div>
+                        <h6 className="mb-1">
+                          <i className="bi bi-chat-square-text me-2"></i>Guía de entrevista
+                        </h6>
+                        <p className="small text-muted mb-3">
+                          Preguntas de apoyo para el entrevistador. No es una evaluación automática.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-close"
+                        aria-label="Cerrar guía de entrevista"
+                        onClick={() => setGuiaEntrevista(null)}
+                      ></button>
+                    </div>
+                    {guiaEntrevista.secciones.length === 0 ? (
+                      <p className="small mb-0">No se generaron preguntas para este perfil.</p>
+                    ) : (
+                      guiaEntrevista.secciones.map((seccion) => (
+                        <div className="small mb-3" key={seccion.tema}>
+                          <strong>{seccion.tema}</strong>
+                          <ol className="mb-0 mt-1">
+                            {seccion.preguntas.map((pregunta) => <li key={pregunta}>{pregunta}</li>)}
+                          </ol>
+                        </div>
+                      ))
+                    )}
+                  </section>
                 )}
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
@@ -19,13 +19,23 @@ function Solicitudes() {
   const [filtroCandidato, setFiltroCandidato] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("");
   const [subiendoReporte, setSubiendoReporte] = useState(false);
+  const [solicitudSeleccionada, setSolicitudSeleccionada] = useState(null);
 
   const colorEstado = (estado) => {
-    if (estado === "Pendiente") return "warning";
-    if (estado === "En proceso") return "info";
-    if (estado === "Finalizada") return "success";
-    return "secondary";
+    if (estado === "Pendiente") return "badge-estado--pendiente";
+    if (estado === "En proceso") return "badge-estado--proceso";
+    if (estado === "Finalizada") return "badge-estado--finalizada";
+    return "badge-estado--otro";
   };
+
+  useEffect(() => {
+    if (!solicitudSeleccionada) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === "Escape") setSolicitudSeleccionada(null);
+    };
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => window.removeEventListener("keydown", cerrarConEscape);
+  }, [solicitudSeleccionada]);
 
   const limpiarFiltros = () => {
     setFiltroEstado("Todos");
@@ -267,17 +277,17 @@ function Solicitudes() {
 
   return (
     <div className="container mt-4">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h2 className="text-white">
+      <div className="solicitudes-header d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4 p-3 p-md-4">
+        <h2 className="text-white mb-0">
           <i className="bi bi-clipboard-check-fill me-2"></i>Solicitudes
         </h2>
-        <div className="d-flex gap-2">
-          <button className="btn btn-outline-success" onClick={exportarAExcel} disabled={solicitudesFiltradas.length === 0}>
+        <div className="d-flex flex-wrap gap-2">
+          <button className="btn btn-exportar-reporte" onClick={exportarAExcel} disabled={solicitudesFiltradas.length === 0}>
             <i className="bi bi-file-earmark-excel me-1"></i>Exportar a Excel
           </button>
           {permisos.candidatos && (
             <button
-              className="btn btn-outline-light"
+              className="btn btn-drive-reporte"
               onClick={guardarReporteEnGoogleDrive}
               disabled={subiendoReporte || solicitudesFiltradas.length === 0}
             >
@@ -295,7 +305,7 @@ function Solicitudes() {
 
       <div className="card border-0 shadow-sm mb-3">
         <div className="card-body">
-          <div className="row g-3 align-items-end">
+          <div className="row g-3 align-items-end solicitudes-filtros">
             <div className="col-md-3">
               <label className="form-label small text-muted">Estado</label>
               <select className="form-select" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
@@ -318,7 +328,12 @@ function Solicitudes() {
               <input type="date" className="form-control" value={filtroFecha} onChange={(e) => setFiltroFecha(e.target.value)} />
             </div>
             <div className="col-md-1">
-              <button className="btn btn-outline-secondary w-100" onClick={limpiarFiltros} title="Limpiar filtros">
+              <button
+                className="btn btn-outline-secondary w-100 solicitudes-filtros__limpiar"
+                onClick={limpiarFiltros}
+                title="Limpiar filtros"
+                aria-label="Limpiar filtros"
+              >
                 <i className="bi bi-x-circle"></i>
               </button>
             </div>
@@ -326,19 +341,19 @@ function Solicitudes() {
         </div>
       </div>
 
-      <div className="table-responsive">
+      <div className="table-responsive solicitudes-tabla-contenedor">
         <table className="table table-hover align-middle">
-          <thead className="table-light">
+          <thead className="solicitudes-tabla__encabezado">
             <tr>
-              <th>Nº</th>
-              <th>Candidato</th>
-              <th>Cargo</th>
-              <th>Familia de cargo</th>
-              <th>Fecha solicitud</th>
-              <th>Estado</th>
-              <th>Responsable</th>
-              <th>Aspectos a Indagar</th>
-              <th>Acciones</th>
+              <th className="text-nowrap">Nº</th>
+              <th className="text-nowrap">Candidato</th>
+              <th className="text-nowrap">Cargo</th>
+              <th className="text-nowrap">Familia de cargo</th>
+              <th className="text-nowrap">Fecha solicitud</th>
+              <th className="text-nowrap">Estado</th>
+              <th className="text-nowrap">Responsable</th>
+              <th className="text-nowrap">Aspectos a indagar</th>
+              <th className="text-nowrap">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -349,18 +364,32 @@ function Solicitudes() {
                 <td>{s.cargo}</td>
                 <td>{s.familiaCargo}</td>
                 <td>{s.fechaSolicitud}</td>
-                <td><span className={`badge bg-${colorEstado(s.estado)}`}>{s.estado}</span></td>
+                <td><span className={`badge badge-estado ${colorEstado(s.estado)}`}>{s.estado}</span></td>
                 <td>{s.responsable}</td>
-                <td><TextoSano valor={s.aspectosIndagar} /></td>
-                <td className="d-flex gap-2">
-                  <Link to={`/solicitudes/${s.id}`} className="btn btn-sm btn-outline-primary">
+                <td>
+                  <div className="solicitudes-aspectos-resumen" title={s.aspectosIndagar || undefined}>
+                    <TextoSano valor={s.aspectosIndagar} />
+                  </div>
+                </td>
+                <td>
+                  <div className="d-flex align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="solicitudes-accion solicitudes-accion--ver"
+                    onClick={() => setSolicitudSeleccionada(s)}
+                  >
                     <i className="bi bi-eye-fill me-1"></i>Ver
-                  </Link>
+                  </button>
                   {s.estado !== "Finalizada" && permisos.avanzar && (
-                    <button className="btn btn-sm btn-outline-secondary" onClick={() => avanzarEstado(s.id)}>
+                    <button
+                      type="button"
+                      className="solicitudes-accion solicitudes-accion--avanzar"
+                      onClick={() => avanzarEstado(s.id)}
+                    >
                       Avanzar →
                     </button>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -373,6 +402,53 @@ function Solicitudes() {
           </tbody>
         </table>
       </div>
+
+      {solicitudSeleccionada && (
+        <div
+          className="modal d-block solicitudes-modal"
+          role="presentation"
+          onMouseDown={(evento) => {
+            if (evento.target === evento.currentTarget) setSolicitudSeleccionada(null);
+          }}
+        >
+          <div className="modal-dialog modal-dialog-centered modal-lg" role="dialog" aria-modal="true" aria-labelledby="solicitud-modal-titulo">
+            <div className="modal-content border-0 shadow">
+              <div className="modal-header">
+                <div>
+                  <h2 className="modal-title fs-5" id="solicitud-modal-titulo">
+                    Aspectos a indagar
+                  </h2>
+                  <p className="text-muted small mb-0">
+                    {nombreCandidato(solicitudSeleccionada.candidatoId)} · Solicitud #{solicitudSeleccionada.id}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  onClick={() => setSolicitudSeleccionada(null)}
+                ></button>
+              </div>
+              <div className="modal-body">
+                <div className="solicitudes-aspectos-completos">
+                  <TextoSano valor={solicitudSeleccionada.aspectosIndagar} />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setSolicitudSeleccionada(null)}>
+                  Cerrar
+                </button>
+                <Link
+                  to={`/solicitudes/${solicitudSeleccionada.id}`}
+                  className="btn btn-primary"
+                >
+                  Abrir ficha completa
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

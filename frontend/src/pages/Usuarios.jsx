@@ -89,7 +89,7 @@ export default function Usuarios() {
 
   return (
     <div className="container mt-4 mb-5">
-      <h2 className="text-white mb-4"><i className="bi bi-person-gear me-2"></i>Administración de usuarios</h2>
+      <h2 className="text-dark mb-4"><i className="bi bi-person-gear me-2"></i>Administración de usuarios</h2>
 
       <div className="card border-0 shadow-sm mb-4">
         <div className="card-body p-4">

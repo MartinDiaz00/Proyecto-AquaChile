@@ -6,7 +6,10 @@ const { google } = require("googleapis");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
 const REDIRECT_URI = "http://localhost:3000/oauth2callback";
-const SCOPES = ["https://www.googleapis.com/auth/drive"];
+const SCOPES = [
+  "https://www.googleapis.com/auth/drive",
+  "https://www.googleapis.com/auth/calendar.events",
+];
 const ENV_PATH = path.join(__dirname, "..", ".env");
 
 function actualizarRefreshToken(refreshToken) {

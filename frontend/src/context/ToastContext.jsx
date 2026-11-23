@@ -16,8 +16,13 @@ export function ToastProvider({ children }) {
     }, 4000);
   }, []);
 
-  const iconos = { success: "bi-check-circle-fill", error: "bi-x-circle-fill", info: "bi-info-circle-fill" };
-  const colores = { success: "success", error: "danger", info: "primary" };
+  const iconos = {
+    success: "bi-check-circle-fill",
+    error: "bi-x-circle-fill",
+    info: "bi-info-circle-fill",
+    warning: "bi-exclamation-triangle-fill",
+  };
+  const colores = { success: "success", error: "danger", info: "primary", warning: "warning" };
 
   return (
     <ToastContext.Provider value={{ mostrarToast }}>
@@ -26,7 +31,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`toast-item d-flex align-items-center text-white bg-${colores[t.tipo]} rounded-3 shadow-lg px-3 py-2 mb-2`}
+            className={`toast-item d-flex align-items-center ${t.tipo === "warning" ? "text-dark" : "text-white"} bg-${colores[t.tipo]} rounded-3 shadow-lg px-3 py-2 mb-2`}
           >
             <i className={`bi ${iconos[t.tipo]} me-2 fs-5`}></i>
             <span>{t.mensaje}</span>

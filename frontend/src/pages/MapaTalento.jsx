@@ -1,0 +1,227 @@
+import { useState } from "react";
+import { useData } from "../context/DataContext";
+import { apiFetch } from "../services/api";
+
+const COLORES_GRUPO = [
+  { fondo: "#d9f3ef", borde: "#168a80", punto: "#087f75" },
+  { fondo: "#e0eafe", borde: "#4b6fc5", punto: "#3558ad" },
+  { fondo: "#ffeadc", borde: "#cf7543", punto: "#b65b2d" },
+  { fondo: "#eee5fa", borde: "#8a64b4", punto: "#714a9c" },
+  { fondo: "#fbe3eb", borde: "#c75d7b", punto: "#ae3f61" },
+  { fondo: "#e5edcf", borde: "#7b9144", punto: "#637b31" },
+];
+
+const ETIQUETAS_DE_PRUEBA = new Set(["a", "as", "c"]);
+
+function esEtiquetaValida(etiqueta) {
+  return etiqueta && !ETIQUETAS_DE_PRUEBA.has(etiqueta.toLocaleLowerCase("es"));
+}
+
+function obtenerEtiquetas(candidato) {
+  return [...new Set(
+    String(candidato.habilidades || "")
+      .split(/[,\n;•]+/)
+      .map((habilidad) => habilidad.trim())
+      .filter(esEtiquetaValida)
+  )];
+}
+
+function obtenerIniciales(nombre) {
+  return String(nombre || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((parte) => parte[0] || "")
+    .join("")
+    .toLocaleUpperCase("es");
+}
+
+function MapaTalento() {
+  const { candidatos } = useData();
+  const [mapa, setMapa] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
+
+  const generarMapa = async () => {
+    setCargando(true);
+    setError("");
+    try {
+      const response = await apiFetch("/ia/mapa-talento", { method: "POST" });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || data.mensaje || "No se pudo generar el mapa.");
+      setMapa(data);
+    } catch (err) {
+      setError(err.message || "No se pudo generar el mapa de talento.");
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const candidatoPorId = new Map(candidatos.map((candidato) => [candidato.id, candidato]));
+  const grupos = mapa?.grupos || [];
+  const perfilesAgrupados = mapa?.grupos?.reduce(
+    (total, grupo) => total + grupo.candidatoIds.length,
+    0
+  ) || 0;
+
+  return (
+    <div className="container py-4">
+      <header className="candidatos-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2><i className="bi bi-diagram-3-fill me-2"></i>Mapa de talento</h2>
+          <p>Explora grupos de perfiles con experiencia y habilidades profesionales similares.</p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-light"
+          onClick={generarMapa}
+          disabled={cargando || candidatos.length === 0}
+        >
+          <i className={`bi ${cargando ? "bi-arrow-repeat" : "bi-stars"} me-2`}></i>
+          {cargando ? "Analizando perfiles..." : mapa ? "Actualizar mapa" : "Generar mapa"}
+        </button>
+      </header>
+
+      <div className="alert alert-info" role="note">
+        <strong>Mapa descriptivo, no evaluativo.</strong> Ollama agrupa localmente según
+        habilidades, educación, área de cargo y experiencia escrita en los perfiles.
+        No puntúa ni recomienda candidatos.
+      </div>
+
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+
+      {candidatos.length === 0 && (
+        <div className="estado-vacio">
+          <i className="bi bi-people"></i>
+          <h3>Aún no hay perfiles para mostrar.</h3>
+          <p>Registra candidatos antes de generar el mapa.</p>
+        </div>
+      )}
+
+      {mapa && (
+        <>
+          <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 text-dark">
+            <h3 className="h5 mb-0">Grupos de perfiles</h3>
+            <span>
+              {perfilesAgrupados} {perfilesAgrupados === 1 ? "perfil agrupado" : "perfiles agrupados"}
+            </span>
+          </div>
+
+          {mapa.grupos.length === 0 && mapa.sinDatos.length === 0 && (
+            <div className="alert alert-secondary">No hay perfiles registrados para analizar.</div>
+          )}
+
+          {grupos.length > 0 && (
+            <section className="mapa-talento-visual mb-4" aria-labelledby="titulo-mapa-visual">
+              <div className="mapa-talento-visual__encabezado">
+                <h3 id="titulo-mapa-visual" className="h6 mb-0">Mapa visual de similitud profesional</h3>
+                <span className="small text-muted">Cada zona representa un clúster; cada tarjeta, un perfil.</span>
+              </div>
+              <div className="mapa-talento-clusteres">
+                {grupos.map((grupo, indice) => {
+                  const color = COLORES_GRUPO[indice % COLORES_GRUPO.length];
+                  const habilidadesGrupo = grupo.habilidades.filter(esEtiquetaValida);
+                  const candidatosGrupo = grupo.candidatoIds
+                    .map((id) => candidatoPorId.get(id))
+                    .filter(Boolean);
+
+                  return (
+                    <article
+                      className="mapa-talento-cluster"
+                      key={`${grupo.nombre}-${indice}`}
+                      style={{
+                        "--cluster-fondo": color.fondo,
+                        "--cluster-borde": color.borde,
+                        "--cluster-punto": color.punto,
+                      }}
+                    >
+                      <header className="mapa-talento-cluster__encabezado">
+                        <div className="mapa-talento-cluster__titulo">
+                          <span className="mapa-talento-muestra-color" aria-hidden="true"></span>
+                          <h4>{grupo.nombre}</h4>
+                        </div>
+                        <span className="mapa-talento-cluster__contador">
+                          {candidatosGrupo.length} {candidatosGrupo.length === 1 ? "perfil" : "perfiles"}
+                        </span>
+                        <p className="mapa-talento-cluster__criterio">
+                          <strong>Criterio IA:</strong> {grupo.descripcion}
+                        </p>
+                      </header>
+
+                      {habilidadesGrupo.length > 0 && (
+                        <div className="mapa-talento-cluster__habilidades" aria-label="Habilidades compartidas del grupo">
+                          {habilidadesGrupo.map((habilidad) => (
+                            <span className="mapa-talento-etiqueta mapa-talento-etiqueta--grupo" key={habilidad}>
+                              {habilidad}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <ul className="mapa-talento-nodos">
+                        {candidatosGrupo.map((candidato) => {
+                          const etiquetas = obtenerEtiquetas(candidato);
+                          return (
+                            <li className="mapa-talento-nodo" key={candidato.id}>
+                              <span className="mapa-talento-nodo__avatar" aria-hidden="true">
+                                {obtenerIniciales(candidato.nombre)}
+                              </span>
+                              <div className="mapa-talento-nodo__contenido">
+                                <div className="mapa-talento-nodo__cabecera">
+                                  <span className="mapa-talento-nodo__nombre">{candidato.nombre}</span>
+                                </div>
+                                <span className="mapa-talento-nodo__cargo">
+                                  {[candidato.cargoPostulado, candidato.familiaCargo].filter(Boolean).join(" · ") || "Cargo no indicado"}
+                                </span>
+                                {candidato.perfilProfesional && (
+                                  <p className="mapa-talento-nodo__perfil">{candidato.perfilProfesional}</p>
+                                )}
+                                <div className="mapa-talento-nodo__etiquetas">
+                                  {etiquetas.length > 0
+                                    ? (
+                                      <>
+                                        {etiquetas.slice(0, 3).map((etiqueta) => (
+                                          <span className="mapa-talento-etiqueta" key={etiqueta}>{etiqueta}</span>
+                                        ))}
+                                        {etiquetas.length > 3 && (
+                                          <span
+                                            className="mapa-talento-etiqueta"
+                                            title={etiquetas.slice(3).join(", ")}
+                                          >
+                                            +{etiquetas.length - 3} más
+                                          </span>
+                                        )}
+                                      </>
+                                    )
+                                    : <span className="mapa-talento-nodo__sin-etiquetas">Sin habilidades registradas</span>}
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {mapa.sinDatos.length > 0 && (
+            <section className="mt-4 p-3 rounded bg-white">
+              <h3 className="h6">Perfiles sin información profesional</h3>
+              <p className="small text-muted">No se incluyeron en los grupos porque faltan habilidades, educación o perfil profesional.</p>
+              <ul className="mb-0">
+                {mapa.sinDatos.map((id) => candidatoPorId.get(id)).filter(Boolean).map((candidato) => (
+                  <li key={candidato.id}>{candidato.nombre}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default MapaTalento;

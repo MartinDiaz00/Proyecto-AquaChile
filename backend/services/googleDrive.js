@@ -161,4 +161,20 @@ async function eliminarArchivo(fileId) {
   );
 }
 
-module.exports = { GoogleDriveError, subirArchivo, eliminarArchivo };
+async function descargarArchivo(fileId) {
+  const config = getConfiguration();
+  const drive = crearDrive(config);
+  return ejecutarGoogleDrive("descargar el archivo", async () => {
+    const respuesta = await drive.files.get(
+      { fileId, alt: "media", supportsAllDrives: true },
+      { responseType: "stream" }
+    );
+    const partes = [];
+    for await (const parte of respuesta.data) {
+      partes.push(Buffer.from(parte));
+    }
+    return Buffer.concat(partes);
+  });
+}
+
+module.exports = { GoogleDriveError, subirArchivo, eliminarArchivo, descargarArchivo };

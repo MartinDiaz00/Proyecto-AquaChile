@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
+import { apiFetch } from "../services/api";
 
 function NuevaSolicitud() {
   const { candidatos, agregarSolicitud, guardando } = useData();
@@ -35,10 +36,69 @@ function NuevaSolicitud() {
   const [form, setForm] = useState(formVacio);
   const [errores, setErrores] = useState({});
   const [enviando, setEnviando] = useState(false);
+  const [generandoAspectos, setGenerandoAspectos] = useState(false);
+  const [buscandoPerfiles, setBuscandoPerfiles] = useState(false);
+  const [perfilesRelacionados, setPerfilesRelacionados] = useState(null);
+  const [errorPerfiles, setErrorPerfiles] = useState("");
 
   const manejarCambio = (e) => {
     const { name, type, value, checked } = e.target;
     setForm({ ...form, [name]: type === "checkbox" ? checked : value });
+    if (["cargo", "familiaCargo", "aspectosIndagar", "candidatoId"].includes(name)) {
+      setPerfilesRelacionados(null);
+      setErrorPerfiles("");
+    }
+  };
+
+  const generarAspectos = async () => {
+    if (!form.cargo.trim() || !form.familiaCargo.trim()) {
+      mostrarToast("Completa el cargo y la familia de cargo para generar una sugerencia.", "error");
+      return;
+    }
+
+    setGenerandoAspectos(true);
+    try {
+      const response = await apiFetch("/ia/aspectos-indagar", {
+        method: "POST",
+        body: JSON.stringify({ cargo: form.cargo, familia_cargo: form.familiaCargo }),
+      });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || data.mensaje || "No se pudo generar la sugerencia.");
+      setForm((actual) => ({ ...actual, aspectosIndagar: data.sugerencia }));
+      mostrarToast("Sugerencia generada. Revísala antes de enviar la solicitud.");
+    } catch (error) {
+      mostrarToast(error.message, "error");
+    } finally {
+      setGenerandoAspectos(false);
+    }
+  };
+
+  const buscarPerfilesSimilares = async () => {
+    if (!form.cargo.trim() || !form.familiaCargo.trim()) {
+      mostrarToast("Completa el cargo y la familia de cargo para buscar perfiles.", "error");
+      return;
+    }
+
+    setBuscandoPerfiles(true);
+    setErrorPerfiles("");
+    try {
+      const response = await apiFetch("/ia/recomendar-candidatos", {
+        method: "POST",
+        body: JSON.stringify({
+          candidato_id: form.candidatoId || null,
+          cargo: form.cargo,
+          familia_cargo: form.familiaCargo,
+          aspectos_indagar: form.aspectosIndagar,
+        }),
+      });
+      const data = await response.safeJson();
+      if (!response.ok) throw new Error(data.error || data.mensaje || "No se pudieron buscar perfiles.");
+      setPerfilesRelacionados(data.perfiles);
+    } catch (error) {
+      setErrorPerfiles(error.message || "No se pudieron buscar perfiles similares.");
+    } finally {
+      setBuscandoPerfiles(false);
+    }
   };
 
   const validar = () => {
@@ -78,7 +138,7 @@ function NuevaSolicitud() {
       <nav aria-label="breadcrumb" className="mb-3">
         <ol className="breadcrumb breadcrumb-oscuro">
           <li className="breadcrumb-item">
-            <Link to="/solicitudes" style={{ color: "var(--turquesa-suave)" }}>Solicitudes</Link>
+            <Link to="/solicitudes" style={{ color: "var(--azul-medio)" }}>Solicitudes</Link>
           </li>
           <li className="breadcrumb-item active" aria-current="page">Nueva solicitud</li>
         </ol>
@@ -204,6 +264,77 @@ function NuevaSolicitud() {
                   onChange={manejarCambio}
                 />
               </div>
+              <div className="col-12">
+                <section className="perfiles-relacionados-panel" aria-labelledby="titulo-perfiles-relacionados">
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <h3 id="titulo-perfiles-relacionados" className="h6 mb-1">
+                        <i className="bi bi-person-lines-fill me-2"></i>Perfiles relacionados con el cargo
+                      </h3>
+                      <p className="small text-muted mb-0">
+                        Compara criterios laborales explícitos con perfiles registrados. La búsqueda usa Ollama
+                        (local por defecto), omite los campos de nombre y contacto y no decide quién es apto para contratar.
+                        Revisa que el texto libre de los perfiles no contenga datos personales.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary flex-shrink-0"
+                      onClick={buscarPerfilesSimilares}
+                      disabled={
+                        buscandoPerfiles ||
+                        candidatos.length === 0 ||
+                        !form.cargo.trim() ||
+                        !form.familiaCargo.trim()
+                      }
+                    >
+                      <i className={`bi ${buscandoPerfiles ? "bi-arrow-repeat" : "bi-search"} me-1`}></i>
+                      {buscandoPerfiles ? "Buscando perfiles..." : "Buscar perfiles similares"}
+                    </button>
+                  </div>
+                  {errorPerfiles && <div className="alert alert-danger py-2 mt-3 mb-0" role="alert">{errorPerfiles}</div>}
+                  {perfilesRelacionados && (
+                    <div className="mt-3" aria-live="polite">
+                      {perfilesRelacionados.length === 0 ? (
+                        <div className="alert alert-secondary py-2 mb-0">
+                          No se encontraron perfiles con coincidencias explícitas suficientes para mostrar.
+                        </div>
+                      ) : (
+                        <>
+                          <h4 className="small fw-bold">Perfiles sugeridos para revisión humana</h4>
+                          <div className="row g-2">
+                            {perfilesRelacionados.map((perfil) => {
+                              const candidato = candidatos.find((item) => item.id === perfil.candidatoId);
+                              if (!candidato) return null;
+                              return (
+                                <div className="col-12" key={perfil.candidatoId}>
+                                  <article className="perfil-relacionado">
+                                    <div className="fw-semibold">{candidato.nombre}</div>
+                                    <div className="small text-muted">
+                                      {[candidato.cargoPostulado, candidato.familiaCargo].filter(Boolean).join(" · ") || "Cargo no indicado"}
+                                    </div>
+                                    {perfil.motivos.length > 0 && (
+                                      <ul className="small mb-0 mt-2">
+                                        {perfil.motivos.map((motivo, indice) => (
+                                          <li key={`${motivo}-${indice}`}>{motivo}</li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </article>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="form-text mb-0 mt-2">
+                            La IA presenta coincidencias de perfil, no una recomendación de contratación.
+                            Verifica cada dato y aplica el proceso de selección habitual.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+              </div>
             </div>
 
             {/* Sección 3: Detalles de la solicitud */}
@@ -237,7 +368,18 @@ function NuevaSolicitud() {
               </div>
 
               <div className="col-12">
-                <label className="form-label">Aspectos a indagar en la evaluación</label>
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <label className="form-label mb-0">Aspectos a indagar en la evaluación</label>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={generarAspectos}
+                    disabled={generandoAspectos || !form.cargo.trim() || !form.familiaCargo.trim()}
+                  >
+                    <i className="bi bi-stars me-1"></i>
+                    {generandoAspectos ? "Generando..." : "Sugerir con IA"}
+                  </button>
+                </div>
                 <textarea
                   name="aspectosIndagar"
                   className="form-control"
@@ -246,6 +388,7 @@ function NuevaSolicitud() {
                   value={form.aspectosIndagar}
                   onChange={manejarCambio}
                 ></textarea>
+                <div className="form-text">La IA usa solo el cargo y su familia, no datos del candidato. Revisa y edita la sugerencia antes de guardarla.</div>
               </div>
 
               <div className="col-12 d-flex flex-wrap gap-4 mt-1">

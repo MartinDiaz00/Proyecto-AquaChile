@@ -10,13 +10,17 @@ import Solicitudes from "./pages/Solicitudes";
 import NuevaSolicitud from "./pages/NuevaSolicitud";
 import DetalleSolicitud from "./pages/DetalleSolicitud";
 import Usuarios from "./pages/Usuarios";
+import Contacto from "./pages/Contacto";
+import MapaTalento from "./pages/MapaTalento";
+import PlanillaInteligente from "./pages/PlanillaInteligente";
+import Calendar from "./pages/Calendar";
 
 function PantallaCarga() {
   return (
     <div className="pantalla-carga">
       <i className="bi bi-water fs-1" style={{ color: "var(--turquesa)" }}></i>
       <div className="spinner-border" style={{ color: "var(--turquesa)" }} role="status"></div>
-      <p className="text-white mb-0" style={{ opacity: 0.85 }}>Cargando SGP Psicolaboral...</p>
+      <p className="text-dark fw-semibold mb-0">Cargando SGP Psicolaboral...</p>
     </div>
   );
 }
@@ -50,10 +54,14 @@ function AppShell() {
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/candidatos" element={<SoloConPermiso permiso="candidatos"><Candidatos /></SoloConPermiso>} />
+          <Route path="/mapa-talento" element={<SoloConPermiso permiso="candidatos"><MapaTalento /></SoloConPermiso>} />
+          <Route path="/planilla-inteligente" element={<SoloConPermiso permiso="candidatos"><PlanillaInteligente /></SoloConPermiso>} />
+          <Route path="/calendario" element={<SoloConPermiso permiso="solicitudes"><Calendar /></SoloConPermiso>} />
           <Route path="/solicitudes" element={<Solicitudes />} />
           <Route path="/nueva-solicitud" element={<SoloConPermiso permiso="crearSolicitud"><NuevaSolicitud /></SoloConPermiso>} />
           <Route path="/solicitudes/:id" element={<DetalleSolicitud />} />
           <Route path="/usuarios" element={<SoloConPermiso permiso="usuarios"><Usuarios /></SoloConPermiso>} />
+          <Route path="/contacto" element={<Contacto />} />
           <Route path="*" element={<div className="container mt-5"><div className="alert alert-warning">Página no encontrada.</div></div>} />
         </Route>
       </Routes>

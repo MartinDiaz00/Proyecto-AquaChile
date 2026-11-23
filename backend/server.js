@@ -7,6 +7,9 @@ const evaluacionesRouter = require("./routes/evaluaciones");
 const authRouter = require("./routes/auth");
 const candidatosRouter = require("./routes/candidatos");
 const archivosRouter = require("./routes/archivos");
+const contactoRouter = require("./routes/contacto");
+const iaRouter = require("./routes/ia");
+const calendarioRouter = require("./routes/calendario");
 
 const app = express();
 
@@ -19,6 +22,9 @@ app.use("/api/solicitudes", solicitudesRouter);
 app.use("/api/evaluaciones", evaluacionesRouter);
 app.use("/api/candidatos", candidatosRouter);
 app.use("/api/archivos", archivosRouter);
+app.use("/api/contacto", contactoRouter);
+app.use("/api/ia", iaRouter);
+app.use("/api/calendario", calendarioRouter);
 
 // Ruta raíz y health
 app.get("/health", (_req, res) => res.json({ ok: true }));

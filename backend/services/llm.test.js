@@ -1,0 +1,396 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const {
+  agruparPerfilesProfesionales,
+  detectarPosiblesDuplicados,
+  buscarPerfilesParaCargo,
+  analizarPerfilesParaPlanilla,
+  analizarCv,
+  generarPreguntasEntrevista,
+} = require("./llm.jsx");
+
+const perfiles = [
+  {
+    codigo: "P1",
+    cargo: "Técnico de mantenimiento",
+    familiaCargo: "Operaciones",
+    perfilProfesional: "Experiencia en mantenimiento industrial",
+    educacion: "Técnico industrial",
+    habilidades: "Mecánica, seguridad",
+  },
+  {
+    codigo: "P2",
+    cargo: "Analista",
+    familiaCargo: "Administración",
+    perfilProfesional: "",
+    educacion: "",
+    habilidades: "",
+  },
+];
+
+test("agrupa los perfiles con datos y separa los que no tienen información profesional", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.messages[1].content.includes("P1"), true);
+    assert.equal(body.messages[1].content.includes("P2"), false);
+    assert.equal(body.stream, false);
+    assert.equal(typeof body.format, "object");
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          grupos: [{
+            nombre: "Mantenimiento industrial",
+            descripcion: "Perfiles con experiencia técnica en mantenimiento.",
+            habilidades: ["Mecánica"],
+            codigosPerfiles: ["P1"],
+          }],
+        }),
+      },
+    }));
+  });
+
+  const mapa = await agruparPerfilesProfesionales(perfiles);
+  assert.deepEqual(mapa.grupos[0].codigosPerfiles, ["P1"]);
+  assert.deepEqual(mapa.sinDatos, ["P2"]);
+});
+
+test("rechaza grupos si la IA omite o duplica perfiles", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: {
+      content: JSON.stringify({
+        grupos: [{
+          nombre: "Grupo",
+          descripcion: "Descripción",
+          habilidades: [],
+          codigosPerfiles: ["P1", "P1"],
+        }],
+      }),
+    },
+  })));
+
+  await assert.rejects(agruparPerfilesProfesionales(perfiles.slice(0, 1)), /duplicados o desconocidos/);
+});
+
+test("devuelve posibles duplicados y normaliza el orden de cada par", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const textoEntrada = body.messages[1].content;
+    assert.match(textoEntrada, /ana@example\.com/);
+    assert.match(textoEntrada, /P1/);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          pares: [{
+            codigoA: "P2",
+            codigoB: "P1",
+            nivel: "alta",
+            motivos: ["Correo igual"],
+          }],
+        }),
+      },
+    }));
+  });
+
+  const resultado = await detectarPosiblesDuplicados([
+    { ...perfiles[0], nombre: "Ana", correo: "ana@example.com", telefono: "+56911111111" },
+    { ...perfiles[0], codigo: "P2", nombre: "Ana Soto", correo: "ANA@example.com", telefono: "+56911111111" },
+  ]);
+  assert.deepEqual(resultado, [{
+    codigoA: "P1",
+    codigoB: "P2",
+    nivel: "alta",
+    motivos: ["Correo igual"],
+  }]);
+});
+
+test("rechaza referencias a candidatos desconocidos en los duplicados", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: {
+      content: JSON.stringify({
+        pares: [{
+          codigoA: "P1",
+          codigoB: "P3",
+          nivel: "media",
+          motivos: ["Perfiles similares"],
+        }],
+      }),
+    },
+  })));
+
+  await assert.rejects(
+    detectarPosiblesDuplicados(perfiles.slice(0, 1).concat({ ...perfiles[0], codigo: "P2" })),
+    /par de posibles duplicados inválido/
+  );
+});
+
+test("descarta alertas basadas solo en similitud profesional", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: {
+      content: JSON.stringify({
+        pares: [{
+          codigoA: "P1",
+          codigoB: "P2",
+          nivel: "alta",
+          motivos: ["Misma familia de cargo", "Habilidades similares"],
+        }],
+      }),
+    },
+  })));
+
+  const resultado = await detectarPosiblesDuplicados([
+    {
+      ...perfiles[0],
+      codigo: "P1",
+      nombre: "Camila Soto",
+      correo: "camila@example.com",
+      telefono: "111",
+      cargo: "Profesional B",
+      familiaCargo: "Mantenimiento",
+    },
+    {
+      ...perfiles[0],
+      codigo: "P2",
+      nombre: "Diego Muñoz",
+      correo: "diego@example.com",
+      telefono: "222",
+      cargo: "Profesional B",
+      familiaCargo: "Mantenimiento",
+    },
+  ]);
+
+  assert.deepEqual(resultado, []);
+});
+
+test("genera una guía estructurada de entrevista sin datos identificatorios", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.match(body.messages[1].content, /Cargo: Técnico de mantenimiento/);
+    assert.doesNotMatch(body.messages[1].content, /Ana Soto|ana@example\.com/);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          secciones: [{
+            tema: "Experiencia técnica",
+            preguntas: ["¿Qué mantenimiento preventivo ha realizado?"],
+          }],
+        }),
+      },
+    }));
+  });
+
+  const resultado = await generarPreguntasEntrevista(
+    "Técnico de mantenimiento",
+    "Operaciones",
+    "Experiencia en mantenimiento industrial",
+    "Técnico industrial",
+    "Mecánica, seguridad"
+  );
+
+  assert.deepEqual(resultado, [{
+    tema: "Experiencia técnica",
+    preguntas: ["¿Qué mantenimiento preventivo ha realizado?"],
+  }]);
+});
+
+test("detecta el mismo teléfono aunque Ollama no devuelva el par", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: { content: JSON.stringify({ pares: [] }) },
+  })));
+
+  const resultado = await detectarPosiblesDuplicados([
+    { ...perfiles[0], codigo: "P1", nombre: "Juan Perez", telefono: "+56 9 1234 5678" },
+    { ...perfiles[1], codigo: "P2", nombre: "Jose", telefono: "56912345678" },
+  ]);
+
+  assert.deepEqual(resultado, [{
+    codigoA: "P1",
+    codigoB: "P2",
+    nivel: "alta",
+    motivos: ["Teléfono igual"],
+  }]);
+});
+
+test("detecta el mismo nombre completo aunque el cargo sea diferente", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: { content: JSON.stringify({ pares: [] }) },
+  })));
+
+  const resultado = await detectarPosiblesDuplicados([
+    { ...perfiles[0], codigo: "P1", nombre: "Juan Perez", cargo: "Buzo" },
+    { ...perfiles[1], codigo: "P2", nombre: "Juan Perez", cargo: "Analista" },
+  ]);
+
+  assert.deepEqual(resultado, [{
+    codigoA: "P1",
+    codigoB: "P2",
+    nivel: "media",
+    motivos: ["Nombre completo igual"],
+  }]);
+});
+
+test("busca perfiles por criterios laborales sin enviar datos identificatorios", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const entrada = body.messages[1].content;
+    assert.match(entrada, /Técnico de mantenimiento/);
+    assert.match(entrada, /Mecánica, seguridad/);
+    assert.doesNotMatch(entrada, /nombre|correo|telefono|Ana Soto/i);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          perfiles: [{ codigo: "P1", motivos: ["Experiencia en mantenimiento industrial."] }],
+        }),
+      },
+    }));
+  });
+
+  const resultado = await buscarPerfilesParaCargo(
+    "Mecánico",
+    "Operaciones",
+    "Mantenimiento preventivo",
+    [{
+      ...perfiles[0],
+      codigo: "P1",
+      nombre: "Ana Soto",
+      correo: "ana@example.com",
+      telefono: "+56911111111",
+    }]
+  );
+  assert.deepEqual(resultado, [{
+    codigo: "P1",
+    motivos: ["Experiencia en mantenimiento industrial."],
+  }]);
+});
+
+test("rechaza perfiles sugeridos fuera de la lista proporcionada", async (t) => {
+  t.mock.method(global, "fetch", async () => new Response(JSON.stringify({
+    message: {
+      content: JSON.stringify({
+        perfiles: [{ codigo: "P9", motivos: ["Coincidencia"] }],
+      }),
+    },
+  })));
+
+  await assert.rejects(
+    buscarPerfilesParaCargo("Mecánico", "Operaciones", "", [perfiles[0]]),
+    /perfiles desconocidos o repetidos/
+  );
+});
+
+test("genera sugerencias con citas verificables y limita los cargos a la lista disponible", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const entrada = body.messages[1].content;
+    assert.match(entrada, /Experiencia en mantención de bombas/);
+    assert.doesNotMatch(entrada, /Ana Soto|ana@example\.com|teléfono/i);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          perfiles: [{
+            codigo: "C1",
+            habilidades: [
+              { nombre: "Mantenimiento preventivo", evidencia: "Mantenimiento preventivo" },
+              { nombre: "Excel", evidencia: "Excel avanzado" },
+            ],
+            experiencia: [{
+              descripcion: "Mantención de bombas",
+              evidencia: "mantención de bombas",
+            }],
+            cargosRelacionados: [
+              {
+                cargo: "Técnico de mantenimiento",
+                motivo: "La experiencia menciona mantención de equipos.",
+                evidencia: "mantención de bombas",
+              },
+              {
+                cargo: "Abogado",
+                motivo: "Coincidencia no disponible.",
+                evidencia: "mantención de bombas",
+              },
+            ],
+          }],
+        }),
+      },
+    }));
+  });
+
+  const [resultado] = await analizarPerfilesParaPlanilla(
+    [{
+      codigo: "C1",
+      cargo: "Operaria de planta",
+      familiaCargo: "Operaciones",
+      perfilProfesional: "Experiencia en mantención de bombas",
+      educacion: "Técnico acuícola",
+      habilidades: "Mantenimiento preventivo, seguridad",
+      nombre: "Ana Soto",
+      correo: "ana@example.com",
+    }],
+    ["Técnico de mantenimiento", "Operaria de planta"]
+  );
+
+  assert.deepEqual(resultado.habilidades, [{
+    nombre: "Mantenimiento preventivo",
+    evidencia: "Mantenimiento preventivo",
+  }]);
+  assert.equal(resultado.experiencia.length, 1);
+  assert.equal(resultado.cargosRelacionados.length, 1);
+  assert.equal(resultado.cargosRelacionados[0].cargo, "Técnico de mantenimiento");
+  assert.equal(resultado.advertencias.length, 1);
+});
+
+test("serializa consultas para no ejecutar inferencias concurrentes en Ollama", async (t) => {
+  let consultasActivas = 0;
+  let maximoConsultasActivas = 0;
+  t.mock.method(global, "fetch", async () => {
+    consultasActivas += 1;
+    maximoConsultasActivas = Math.max(maximoConsultasActivas, consultasActivas);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    consultasActivas -= 1;
+    return new Response(JSON.stringify({ message: { content: "ok" } }));
+  });
+
+  await Promise.all([
+    require("./llm.jsx").preguntar("sistema", "consulta 1"),
+    require("./llm.jsx").preguntar("sistema", "consulta 2"),
+  ]);
+  assert.equal(maximoConsultasActivas, 1);
+});
+
+test("analiza un CV y conserva solo citas encontradas en el texto fuente", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.match(body.messages[0].content, /no inventes/i);
+    assert.match(body.messages[1].content, /Técnico en acuicultura/);
+    assert.equal(body.stream, false);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          perfilProfesional: {
+            texto: "Formación técnica en acuicultura",
+            evidencias: ["Técnico en acuicultura"],
+          },
+          educacion: {
+            texto: "Técnico en acuicultura",
+            evidencias: ["Técnico en acuicultura"],
+          },
+          habilidades: {
+            texto: "Excel avanzado",
+            evidencias: ["excel avanzado", "Experiencia inventada"],
+          },
+        }),
+      },
+    }));
+  });
+
+  const resultado = await analizarCv(
+    "Técnico en acuicultura. Manejo de Excel avanzado."
+  );
+  assert.deepEqual(resultado.perfilProfesional, {
+    texto: "Formación técnica en acuicultura",
+    evidencias: ["Técnico en acuicultura"],
+  });
+  assert.deepEqual(resultado.habilidades, {
+    texto: "Excel avanzado",
+    evidencias: ["Excel avanzado"],
+  });
+});
