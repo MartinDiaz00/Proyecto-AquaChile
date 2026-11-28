@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import { apiFetch } from "../services/api";
-import { validarFormularioSolicitud } from "../utils/validaciones";
+import PageHeader from "../components/PageHeader";
 
 function NuevaSolicitud() {
   const { candidatos, agregarSolicitud, guardando } = useData();
@@ -102,9 +102,21 @@ function NuevaSolicitud() {
     }
   };
 
+  const validar = () => {
+    const nuevosErrores = {};
+    if (!form.candidatoId) nuevosErrores.candidatoId = "Selecciona un candidato";
+    if (!form.origenCandidato) nuevosErrores.origenCandidato = "Indica si es externo o interno";
+    if (!form.cargo.trim()) nuevosErrores.cargo = "El cargo es obligatorio";
+    if (!form.familiaCargo.trim()) nuevosErrores.familiaCargo = "La familia de cargo es obligatoria";
+    if (!form.fechaSolicitud) nuevosErrores.fechaSolicitud = "La fecha es obligatoria";
+    else if (form.fechaSolicitud < hoy) nuevosErrores.fechaSolicitud = "La fecha no puede ser anterior a hoy";
+    if (!form.responsable.trim()) nuevosErrores.responsable = "El responsable es obligatorio";
+    return nuevosErrores;
+  };
+
   const manejarEnvio = async (e) => {
     e.preventDefault();
-    const nuevosErrores = validarFormularioSolicitud(form, hoy);
+    const nuevosErrores = validar();
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores);
       return;
@@ -123,35 +135,20 @@ function NuevaSolicitud() {
   };
 
   return (
-    <div className="container mt-4" style={{ maxWidth: "760px" }}>
-      <nav aria-label="breadcrumb" className="mb-3">
-        <ol className="breadcrumb breadcrumb-oscuro">
-          <li className="breadcrumb-item">
-            <Link to="/solicitudes" style={{ color: "var(--azul-medio)" }}>Solicitudes</Link>
-          </li>
-          <li className="breadcrumb-item active" aria-current="page">Nueva solicitud</li>
-        </ol>
-      </nav>
+    <div className="container mt-4" style={{ maxWidth: "980px" }}>
+      <PageHeader
+        icon="bi-clipboard2-plus"
+        eyebrow="Nuevo proceso"
+        title="Solicitar evaluación"
+        description="Completa los tres pasos. Los campos de apoyo con IA son opcionales."
+        actions={<Link to="/solicitudes" className="btn btn-outline-secondary"><i className="bi bi-arrow-left me-1"></i>Volver a solicitudes</Link>}
+      />
 
-      <div className="card border-0 shadow-sm">
-        <div
-          className="card-header border-0 text-white rounded-top"
-          style={{ background: "linear-gradient(120deg, var(--azul-profundo), var(--turquesa))" }}
-        >
-          <div className="py-3">
-            <h4 className="mb-1"><i className="bi bi-clipboard2-plus me-2"></i>Solicitud de Evaluación Psicolaboral</h4>
-            <p className="mb-0 small" style={{ opacity: 0.9 }}>
-              Completa este formulario para solicitar la evaluación de un candidato.
-            </p>
-          </div>
-        </div>
-
+      <div className="card request-form-card">
         <div className="card-body p-4">
           <form onSubmit={manejarEnvio} noValidate>
-            {/* Sección 1: Candidato */}
-            <h6 className="text-uppercase small fw-bold mb-3" style={{ color: "var(--turquesa)" }}>
-              1. Datos del candidato
-            </h6>
+            <section className="request-form-section" aria-labelledby="paso-candidato">
+            <h6 className="form-section-title" id="paso-candidato"><span>1</span>Datos del candidato</h6>
             <div className="row g-3 mb-4">
               <div className="col-md-8">
                 <label className="form-label">Nombre del candidato</label>
@@ -201,11 +198,10 @@ function NuevaSolicitud() {
                 </div>
               </div>
             </div>
+            </section>
 
-            {/* Sección 2: Cargo */}
-            <h6 className="text-uppercase small fw-bold mb-3" style={{ color: "var(--turquesa)" }}>
-              2. Datos del cargo
-            </h6>
+            <section className="request-form-section" aria-labelledby="paso-cargo">
+            <h6 className="form-section-title" id="paso-cargo"><span>2</span>Datos del cargo</h6>
             <div className="row g-3 mb-4">
               <div className="col-md-6">
                 <label className="form-label">Nombre del cargo</label>
@@ -325,11 +321,10 @@ function NuevaSolicitud() {
                 </section>
               </div>
             </div>
+            </section>
 
-            {/* Sección 3: Detalles de la solicitud */}
-            <h6 className="text-uppercase small fw-bold mb-3" style={{ color: "var(--turquesa)" }}>
-              3. Detalles de la solicitud
-            </h6>
+            <section className="request-form-section" aria-labelledby="paso-evaluacion">
+            <h6 className="form-section-title" id="paso-evaluacion"><span>3</span>Detalles de la evaluación</h6>
             <div className="row g-3 mb-3">
               <div className="col-md-6">
                 <label className="form-label">Fecha de solicitud</label>
@@ -416,11 +411,12 @@ function NuevaSolicitud() {
                 </div>
               </div>
             </div>
+            </section>
 
-            <div className="d-flex gap-2 mt-4 pt-2 border-top">
-              <button type="submit" className="btn btn-success" disabled={enviando || guardando}>
-                <i className="bi bi-send-fill me-1"></i>
-                {enviando ? "Enviando..." : "Enviar solicitud"}
+            <div className="request-form-actions">
+              <button type="submit" className="btn btn-primary" disabled={enviando || guardando}>
+                <i className="bi bi-check2-circle me-1"></i>
+                {enviando ? "Creando solicitud..." : "Crear solicitud"}
               </button>
               <button type="button" className="btn btn-outline-secondary" onClick={() => navigate("/solicitudes")}>
                 Cancelar

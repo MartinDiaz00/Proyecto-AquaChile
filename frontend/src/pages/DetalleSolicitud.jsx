@@ -4,7 +4,8 @@ import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { TextoSano } from "../components/TextoSano";
-import { validarFormularioEvaluacion } from "../utils/validaciones";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
 
 function DetalleSolicitud() {
   const { id } = useParams();
@@ -56,13 +57,6 @@ function DetalleSolicitud() {
     );
   }
 
-  const colorEstado = (estado) => {
-    if (estado === "Pendiente") return "warning";
-    if (estado === "En proceso") return "info";
-    if (estado === "Finalizada") return "success";
-    return "secondary";
-  };
-
   const colorResultado = (resultado) => {
     if (resultado === "Recomendado") return "success";
     if (resultado === "Recomendado con observaciones") return "warning";
@@ -75,9 +69,16 @@ function DetalleSolicitud() {
     setGuardadoOk(false);
   };
 
+  const validar = () => {
+    const nuevosErrores = {};
+    if (!form.fechaEvaluacion) nuevosErrores.fechaEvaluacion = "La fecha es obligatoria";
+    if (!form.resultado) nuevosErrores.resultado = "Selecciona un resultado";
+    return nuevosErrores;
+  };
+
   const manejarEnvio = async (e) => {
     e.preventDefault();
-    const nuevosErrores = validarFormularioEvaluacion(form);
+    const nuevosErrores = validar();
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores);
       return;
@@ -98,16 +99,13 @@ function DetalleSolicitud() {
 
   return (
     <div className="container mt-4">
-      <nav aria-label="breadcrumb" className="mb-3">
-        <ol className="breadcrumb breadcrumb-oscuro">
-          <li className="breadcrumb-item">
-            <Link to="/solicitudes" style={{ color: "var(--azul-medio)" }}>Solicitudes</Link>
-          </li>
-          <li className="breadcrumb-item active" aria-current="page">
-            Solicitud #{solicitud.id}
-          </li>
-        </ol>
-      </nav>
+      <PageHeader
+        icon="bi-file-earmark-text"
+        eyebrow="Detalle del proceso"
+        title={`Solicitud #${solicitud.id}`}
+        description={`${candidato?.nombre || "Candidato"} · ${solicitud.cargo}`}
+        actions={<Link to="/solicitudes" className="btn btn-outline-secondary"><i className="bi bi-arrow-left me-1"></i>Volver a solicitudes</Link>}
+      />
 
       <div className="row g-4">
         <div className="col-lg-5">
@@ -118,7 +116,7 @@ function DetalleSolicitud() {
                   <i className="bi bi-file-earmark-text me-2" style={{ color: "var(--azul-medio)" }}></i>
                   Solicitud #{solicitud.id}
                 </h5>
-                <span className={`badge bg-${colorEstado(solicitud.estado)}`}>{solicitud.estado}</span>
+                <StatusBadge estado={solicitud.estado} />
               </div>
 
               <dl className="row mb-0">

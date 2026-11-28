@@ -3,6 +3,7 @@ import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { apiFetch } from "../services/api";
+import PageHeader from "../components/PageHeader";
 
 const TIPOS_CITA = ["Entrevista", "Evaluación psicolaboral"];
 const DURACIONES_CITA = [30, 45, 60, 90, 120];
@@ -193,24 +194,23 @@ function Calendar() {
 
   return (
     <div className="container py-4">
-      <header className="candidatos-header d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-          <h2><i className="bi bi-calendar-event-fill me-2"></i>Agenda de evaluaciones</h2>
-          <p>Programa entrevistas y evaluaciones psicolaborales en Google Calendar.</p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-outline-light"
-          onClick={() => {
-            setError("");
-            cargarEventos();
-          }}
-          disabled={cargando}
-        >
-          <i className={`bi ${cargando ? "bi-arrow-repeat" : "bi-arrow-clockwise"} me-2`}></i>
-          {cargando ? "Actualizando..." : "Actualizar agenda"}
-        </button>
-      </header>
+      <PageHeader
+        icon="bi-calendar2-week-fill"
+        eyebrow="Gestión de talento"
+        title="Agenda de evaluaciones"
+        description="Programa entrevistas y evaluaciones en un solo calendario."
+        actions={(
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={() => { setError(""); cargarEventos(); }}
+            disabled={cargando}
+          >
+            <i className={`bi ${cargando ? "bi-arrow-repeat" : "bi-arrow-clockwise"} me-1`}></i>
+            {cargando ? "Actualizando..." : "Actualizar agenda"}
+          </button>
+        )}
+      />
 
       <div className="alert alert-info" role="note">
         Se usa el calendario autorizado en el backend. Las citas se crean sin enviar invitaciones

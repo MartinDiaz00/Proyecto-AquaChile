@@ -3,9 +3,17 @@ import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { TextoSano } from "../components/TextoSano";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../services/api";
-import { FAMILIAS_CARGO, filtrarCandidatos, validarFormularioCandidato } from "../utils/validaciones";
-import * as XLSX from "xlsx";
+import {
+  agregarHojaProfesional,
+  crearLibroProfesional,
+  excelProfesionalABuffer,
+} from "../utils/excel";
+
+function obtenerIniciales(nombre = "") {
+  return nombre.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join("").toUpperCase() || "?";
+}
 
 function Candidatos() {
   const { candidatos, agregarCandidato, editarCandidato, eliminarCandidato, guardando } = useData();
@@ -58,14 +66,29 @@ function Candidatos() {
     return () => { vigente = false; };
   }, [permisos.candidatos, mostrarToast]);
 
+  const familiasCargo = ["Profesional A", "Profesional B", "Operario Calificado", "Supervisor B", "Jefatura"];
+
   const manejarCambio = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const validar = () => {
+    const nuevosErrores = {};
+    if (!form.nombre.trim()) nuevosErrores.nombre = "El nombre es obligatorio";
+    if (!form.correo.trim()) {
+      nuevosErrores.correo = "El correo es obligatorio";
+    } else if (!/\S+@\S+\.\S+/.test(form.correo)) {
+      nuevosErrores.correo = "El correo no tiene un formato válido";
+    }
+    if (!form.cargoPostulado.trim()) nuevosErrores.cargoPostulado = "El cargo es obligatorio";
+    if (!form.familiaCargo) nuevosErrores.familiaCargo = "Selecciona una familia de cargo";
+    return nuevosErrores;
   };
 
   const manejarEnvio = async (e) => {
     e.preventDefault();
 
-    const nuevosErrores = validarFormularioCandidato(form);
+    const nuevosErrores = validar();
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores);
       return;
@@ -289,11 +312,20 @@ function Candidatos() {
         Cargo: c.cargoPostulado,
         "Familia de cargo": c.familiaCargo,
       }));
-      const libro = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(datos), "Candidatos");
+      const libro = crearLibroProfesional();
+      const encabezados = ["Nombre", "Correo", "Teléfono", "Cargo", "Familia de cargo"];
+      const claves = ["Nombre", "Correo", "Teléfono", "Cargo", "Familia de cargo"];
+      agregarHojaProfesional(libro, "Candidatos", {
+        title: "Candidatos registrados",
+        subtitle: "Reporte profesional · SGP Psicolaboral · AquaChile",
+        headers: encabezados,
+        rows: datos.map((fila) => claves.map((clave) => fila[clave] ?? "")),
+        metadata: [["Registros", datos.length]],
+        footnote: "Datos personales: conservar en ubicaciones con acceso restringido. Revisar precisión y vigencia antes de compartir.",
+      });
       const fecha = new Date().toISOString().slice(0, 10);
       const nombre = `Candidatos_AquaChile_${fecha}.xlsx`;
-      const contenido = XLSX.write(libro, { bookType: "xlsx", type: "array" });
+      const contenido = excelProfesionalABuffer(libro);
       const response = await apiFetch("/archivos/reportes/candidatos", {
         method: "POST",
         headers: {
@@ -355,53 +387,52 @@ function Candidatos() {
 
   return (
     <div className="container mt-4">
-      {/* Header con gradiente */}
-      <div className="candidatos-header">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div>
-            <h2>
-              <i className="bi bi-people-fill me-2"></i>Candidatos
-            </h2>
-            <p>Gestiona los candidatos para evaluación psicolaboral</p>
-          </div>
-          {permisos.candidatos && (
-            <div className="d-flex flex-wrap gap-2 justify-content-end">
+      <PageHeader
+        icon="bi-people-fill"
+        eyebrow="Gestión de talento"
+        title="Candidatos"
+        description="Registra perfiles y centraliza sus datos, CV y evaluaciones."
+        actions={permisos.candidatos && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={guardando}
+            onClick={() => (mostrarForm ? cerrarFormulario() : setMostrarForm(true))}
+          >
+            <i className={`bi ${mostrarForm ? "bi-x-lg" : "bi-person-plus"} me-1`}></i>
+            {mostrarForm ? "Cerrar formulario" : "Nuevo candidato"}
+          </button>
+        )}
+      />
+
+      {permisos.candidatos && candidatos.length > 0 && (
+        <details className="tool-panel">
+          <summary><span><i className="bi bi-sliders me-2"></i>Herramientas de datos y revisión</span><span className="badge text-bg-light">Opcional</span></summary>
+          <div className="tool-panel__content">
+            <div className="tool-panel__actions">
               <button
                 type="button"
-                className="btn btn-outline-light"
+                className="btn btn-outline-secondary"
                 disabled={buscandoDuplicados || candidatos.length < 2}
                 onClick={revisarDuplicados}
-                title={candidatos.length < 2 ? "Se necesitan al menos dos candidatos." : "Buscar posibles registros repetidos con IA local"}
+                title={candidatos.length < 2 ? "Se necesitan al menos dos candidatos." : "Buscar posibles registros repetidos con revisión local"}
               >
                 <i className={`bi ${buscandoDuplicados ? "bi-arrow-repeat" : "bi-person-exclamation"} me-1`}></i>
                 {buscandoDuplicados ? "Revisando..." : "Revisar duplicados"}
               </button>
               <button
-                className="btn btn-outline-light"
+                type="button"
+                className="btn btn-outline-secondary"
                 disabled={subiendoReporte || candidatos.length === 0}
                 onClick={guardarReporteEnGoogleDrive}
               >
                 <i className="bi bi-cloud-arrow-up me-1"></i>
-                {subiendoReporte ? "Subiendo..." : "Excel a Google Drive"}
-              </button>
-              <button
-                className="btn-accion-candidato"
-                disabled={guardando}
-                onClick={() => (mostrarForm ? cerrarFormulario() : setMostrarForm(true))}
-              >
-                {mostrarForm ? "Cancelar" : "+ Nuevo candidato"}
+                {subiendoReporte ? "Subiendo..." : "Guardar Excel en Drive"}
               </button>
             </div>
-          )}
-        </div>
-      </div>
-
-      {permisos.candidatos && (
-        <div className="alert alert-info py-2" role="note">
-          <i className="bi bi-shield-check me-2"></i>
-          La revisión compara datos identificatorios y profesionales con el servidor Ollama configurado
-          (local por defecto). Solo sugiere coincidencias: no combina ni modifica registros.
-        </div>
+            <p className="tool-panel__hint"><i className="bi bi-shield-check me-1"></i>La revisión local solo sugiere coincidencias. Nunca combina ni modifica registros automáticamente.</p>
+          </div>
+        </details>
       )}
 
       {/* Formulario dentro de card */}
@@ -475,7 +506,7 @@ function Candidatos() {
                   onChange={manejarCambio}
                 >
                   <option value="">Selecciona una opción</option>
-                  {FAMILIAS_CARGO.map((f) => (
+                  {familiasCargo.map((f) => (
                     <option key={f} value={f}>{f}</option>
                   ))}
                 </select>
@@ -542,20 +573,21 @@ function Candidatos() {
         </div>
       )}
 
-      {/* Búsqueda */}
       <div className="busqueda-card">
         <div className="input-group">
           <span className="input-group-text bg-white border-end-0">
             <i className="bi bi-search text-muted"></i>
           </span>
           <input
-            type="text"
+            type="search"
             className="form-control border-start-0"
+            aria-label="Buscar candidatos"
             placeholder="Buscar por nombre, correo o cargo..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
+        <span className="search-results-count">{candidatosFiltrados.length} de {candidatos.length} {candidatos.length === 1 ? "candidato" : "candidatos"}</span>
       </div>
 
       {errorDuplicados && <div className="alert alert-danger" role="alert">{errorDuplicados}</div>}
@@ -567,7 +599,7 @@ function Candidatos() {
                 <i className="bi bi-person-exclamation me-2"></i>Posibles candidatos duplicados
               </h3>
               <p className="small text-muted mb-0">
-                Revisión local con Ollama de nombre, correo, teléfono y similitud profesional.
+                Revisión local de nombre, correo y teléfono, sin exigir similitud profesional por sí sola.
                 Los datos se procesan en este equipo. Son sugerencias: confirma manualmente antes de corregir registros.
               </p>
             </div>
@@ -625,13 +657,13 @@ function Candidatos() {
           <i className="bi bi-inbox"></i>
           <h3>{candidatos.length === 0 ? "Aún no hay candidatos registrados." : "Ningún candidato coincide con la búsqueda."}</h3>
           {candidatos.length === 0 && permisos.candidatos && (
-            <p className="mt-2 text-muted">Usa el botón <strong>"+ Nuevo candidato"</strong> para agregar uno.</p>
+            <p className="mt-2 text-muted">Usa el botón <strong>“Nuevo candidato”</strong> para agregar uno.</p>
           )}
         </div>
       ) : (
         <div className="row g-3">
           {candidatosFiltrados.map((c) => (
-            <div className="col-md-6 col-lg-4" key={c.id}>
+            <div className="col-md-6 col-xl-4" key={c.id}>
               <div className="candidato-card">
                 <div className="acciones-card">
                   {permisos.candidatos && (
@@ -640,6 +672,7 @@ function Candidatos() {
                         className="btn-accion-sm btn-editar-sm"
                         onClick={() => empezarEdicion(c)}
                         title="Editar candidato"
+                        aria-label={`Editar candidato ${c.nombre}`}
                       >
                         <i className="bi bi-pencil-fill"></i>
                       </button>
@@ -648,6 +681,7 @@ function Candidatos() {
                         onClick={() => confirmarEliminar(c.id, c.nombre)}
                         disabled={eliminandoId === c.id}
                         title={eliminandoId === c.id ? "Eliminando..." : "Eliminar candidato"}
+                        aria-label={`Eliminar candidato ${c.nombre}`}
                       >
                         {eliminandoId === c.id ? (
                           <i className="bi bi-arrow-repeat" style={{ animation: "spin 1s linear infinite" }}></i>
@@ -659,29 +693,33 @@ function Candidatos() {
                   )}
                 </div>
 
-                <h5><TextoSano valor={c.nombre} /></h5>
-
-                <div className="candidato-detalle">
-                  <i className="bi bi-envelope-fill"></i>
-                  <span>{c.correo}</span>
+                <div className="candidato-card__top">
+                  <span className="candidato-card__avatar" aria-hidden="true">{obtenerIniciales(c.nombre)}</span>
+                  <div>
+                    <h5><TextoSano valor={c.nombre} /></h5>
+                    <span className="candidato-card__role">{c.cargoPostulado || "Cargo no indicado"}</span>
+                  </div>
                 </div>
 
-                <div className="candidato-detalle">
-                  <i className="bi bi-telephone-fill"></i>
-                  <span>{c.telefono || "—"}</span>
-                </div>
-
-                <div className="candidato-detalle">
-                  <i className="bi bi-briefcase-fill"></i>
-                  <span>{c.cargoPostulado}</span>
+                <div className="candidato-card__contact">
+                  <div className="candidato-detalle">
+                    <i className="bi bi-envelope"></i>
+                    <span>{c.correo}</span>
+                  </div>
+                  <div className="candidato-detalle">
+                    <i className="bi bi-telephone"></i>
+                    <span>{c.telefono || "Teléfono no registrado"}</span>
+                  </div>
                 </div>
 
                 <span className="familia-chip">
-                  {c.familiaCargo}
+                  <i className="bi bi-briefcase me-1"></i>{c.familiaCargo || "Sin familia de cargo"}
                 </span>
 
                 {permisos.candidatos && (
-                  <div className="mt-3 pt-3 border-top">
+                  <details className="candidato-herramientas">
+                    <summary>Documentos y herramientas IA</summary>
+                    <div className="candidato-herramientas__content">
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-secondary me-2 mb-2"
@@ -789,7 +827,8 @@ function Candidatos() {
                           )}
                         </div>
                       ))}
-                  </div>
+                    </div>
+                  </details>
                 )}
 
                 {guiaEntrevista?.candidatoId === c.id && (

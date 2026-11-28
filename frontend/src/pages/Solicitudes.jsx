@@ -5,8 +5,14 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { apiFetch } from "../services/api";
 import { TextoSano } from "../components/TextoSano";
-import { filtrarSolicitudes } from "../utils/validaciones";
-import * as XLSX from "xlsx";
+import PageHeader from "../components/PageHeader";
+import * as XLSX from "xlsx-js-style";
+import {
+  agregarHojaProfesional,
+  crearLibroProfesional,
+  excelProfesionalABuffer,
+  guardarExcelProfesional,
+} from "../utils/excel";
 
 function Solicitudes() {
   const { solicitudes, avanzarEstado, nombreCandidato, cargando } = useData();
@@ -16,8 +22,7 @@ function Solicitudes() {
 
   const [searchParams] = useSearchParams();
   const [filtroEstado, setFiltroEstado] = useState(searchParams.get("estado") || "Todos");
-  const [filtroCargo, setFiltroCargo] = useState("");
-  const [filtroCandidato, setFiltroCandidato] = useState("");
+  const [busqueda, setBusqueda] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("");
   const [subiendoReporte, setSubiendoReporte] = useState(false);
   const [solicitudSeleccionada, setSolicitudSeleccionada] = useState(null);
@@ -40,21 +45,17 @@ function Solicitudes() {
 
   const limpiarFiltros = () => {
     setFiltroEstado("Todos");
-    setFiltroCargo("");
-    setFiltroCandidato("");
+    setBusqueda("");
     setFiltroFecha("");
   };
 
-  const solicitudesFiltradas = filtrarSolicitudes(
-    solicitudes,
-    {
-      estado: filtroEstado,
-      cargo: filtroCargo,
-      candidato: filtroCandidato,
-      fecha: filtroFecha,
-    },
-    nombreCandidato
-  );
+  const solicitudesFiltradas = solicitudes
+    .filter((s) => filtroEstado === "Todos" || s.estado === filtroEstado)
+    .filter((s) => {
+      const texto = busqueda.trim().toLowerCase();
+      return !texto || s.cargo.toLowerCase().includes(texto) || nombreCandidato(s.candidatoId).toLowerCase().includes(texto);
+    })
+    .filter((s) => !filtroFecha || s.fechaSolicitud === filtroFecha);
 
   const crearLibroExcel = () => {
     const COLOR_TITULO = "081B2E";    // azul profundo marca AquaChile
@@ -230,8 +231,45 @@ function Solicitudes() {
     const ultimaColumna = String.fromCharCode(65 + anchos.length - 1); // A, B, C... hasta H
     hoja["!ref"] = `A1:${ultimaColumna}${filaResumen}`;
 
-    const libro = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(libro, hoja, "Solicitudes");
+    const libro = crearLibroProfesional();
+    const encabezadosPrincipales = encabezados.filter((encabezado) => encabezado !== "Aspectos a Indagar");
+    const datosPrincipales = datosExportar.map((fila) => encabezadosPrincipales.map((encabezado) => fila[encabezado] ?? ""));
+    const datosAspectos = datosExportar
+      .filter((fila) => fila["Aspectos a Indagar"])
+      .map((fila) => [fila["Nº"], fila.Candidato, fila.Cargo, fila["Aspectos a Indagar"]]);
+
+    agregarHojaProfesional(libro, "Resumen", {
+      title: "Solicitudes de evaluación psicolaboral",
+      subtitle: "Reporte profesional · SGP Psicolaboral · AquaChile",
+      headers: ["Indicador", "Valor"],
+      rows: [
+        ["Solicitudes incluidas", datosExportar.length],
+        ["Pendientes", totalPendientes],
+        ["En proceso", totalEnProceso],
+        ["Finalizadas", totalFinalizadas],
+        ["Con aspectos a indagar", datosAspectos.length],
+        ["Generado el", new Date().toLocaleString("es-CL")],
+      ],
+      metadata: [["Filtros aplicados", "Las filas incluidas reflejan los filtros activos en la pantalla."]],
+      footnote: "Información para revisión humana. No constituye una evaluación automática ni una recomendación de contratación.",
+      freezeFirstColumn: false,
+    });
+    agregarHojaProfesional(libro, "Solicitudes", {
+      title: "Solicitudes de evaluación psicolaboral",
+      subtitle: "Detalle por candidato, cargo, fecha, estado y responsable",
+      headers: encabezadosPrincipales,
+      rows: datosPrincipales,
+      metadata: [["Registros", datosExportar.length]],
+      footnote: "Filtros activos al momento de exportar. Los aspectos a indagar se detallan en la hoja “Aspectos a indagar”.",
+    });
+    agregarHojaProfesional(libro, "Aspectos a indagar", {
+      title: "Aspectos a indagar en la evaluación",
+      subtitle: "Detalle separado para mejorar lectura y no perder información",
+      headers: ["Nº", "Candidato", "Cargo", "Aspectos a indagar"],
+      rows: datosAspectos,
+      metadata: [["Registros con información", datosAspectos.length]],
+      footnote: "Texto original de la solicitud; revisa y edita según corresponda antes de aplicar la evaluación.",
+    });
 
     return libro;
   };
@@ -240,7 +278,7 @@ function Solicitudes() {
     `Solicitudes_Psicolaborales_AquaChile_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
   const exportarAExcel = () => {
-    XLSX.writeFile(crearLibroExcel(), nombreReporte());
+    guardarExcelProfesional(crearLibroExcel(), nombreReporte());
   };
 
   const guardarReporteEnGoogleDrive = async () => {
@@ -252,7 +290,7 @@ function Solicitudes() {
     setSubiendoReporte(true);
     try {
       const nombre = nombreReporte();
-      const contenido = XLSX.write(crearLibroExcel(), { bookType: "xlsx", type: "array" });
+      const contenido = excelProfesionalABuffer(crearLibroExcel());
       const response = await apiFetch("/archivos/reportes/solicitudes", {
         method: "POST",
         headers: {
@@ -283,58 +321,71 @@ function Solicitudes() {
 
   return (
     <div className="container mt-4">
-      <div className="solicitudes-header d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4 p-3 p-md-4">
-        <h2 className="text-white mb-0">
-          <i className="bi bi-clipboard-check-fill me-2"></i>Solicitudes
-        </h2>
-        <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-exportar-reporte" onClick={exportarAExcel} disabled={solicitudesFiltradas.length === 0}>
-            <i className="bi bi-file-earmark-excel me-1"></i>Exportar a Excel
-          </button>
-          {permisos.candidatos && (
-            <button
-              className="btn btn-drive-reporte"
-              onClick={guardarReporteEnGoogleDrive}
-              disabled={subiendoReporte || solicitudesFiltradas.length === 0}
-            >
-              <i className="bi bi-cloud-arrow-up me-1"></i>
-              {subiendoReporte ? "Subiendo..." : "Guardar en Google Drive"}
+      <PageHeader
+        icon="bi-clipboard2-check-fill"
+        eyebrow="Seguimiento del proceso"
+        title="Solicitudes"
+        description="Revisa estados, antecedentes y evaluaciones psicolaborales."
+        actions={(
+          <>
+            <button type="button" className="btn btn-outline-secondary" onClick={exportarAExcel} disabled={solicitudesFiltradas.length === 0}>
+              <i className="bi bi-file-earmark-excel me-1"></i>Exportar Excel
             </button>
-          )}
-          {permisos.crearSolicitud && (
-            <button className="btn btn-primary" onClick={() => navigate("/nueva-solicitud")}>
-              <i className="bi bi-plus-lg me-1"></i>Nueva solicitud
-            </button>
-          )}
-        </div>
-      </div>
+            {permisos.crearSolicitud && (
+              <button type="button" className="btn btn-primary" onClick={() => navigate("/nueva-solicitud")}>
+                <i className="bi bi-plus-lg me-1"></i>Nueva solicitud
+              </button>
+            )}
+          </>
+        )}
+      />
+
+      {permisos.candidatos && solicitudesFiltradas.length > 0 && (
+        <details className="tool-panel">
+          <summary><span><i className="bi bi-cloud-arrow-up me-2"></i>Respaldo del reporte en Google Drive</span><span className="badge text-bg-light">Opcional</span></summary>
+          <div className="tool-panel__content">
+            <div className="tool-panel__actions">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={guardarReporteEnGoogleDrive}
+                disabled={subiendoReporte || solicitudesFiltradas.length === 0}
+              >
+                <i className="bi bi-cloud-arrow-up me-1"></i>
+                {subiendoReporte ? "Subiendo..." : "Guardar reporte filtrado"}
+              </button>
+            </div>
+            <p className="tool-panel__hint">El reporte contiene datos personales. Usa únicamente la carpeta institucional con acceso restringido.</p>
+          </div>
+        </details>
+      )}
 
       <div className="card border-0 shadow-sm mb-3">
         <div className="card-body">
           <div className="row g-3 align-items-end solicitudes-filtros">
+            <div className="col-md-5">
+              <label className="form-label" htmlFor="filtro-solicitudes">Buscar</label>
+              <div className="input-group">
+                <span className="input-group-text bg-white"><i className="bi bi-search"></i></span>
+                <input id="filtro-solicitudes" type="search" className="form-control" placeholder="Candidato o cargo..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+              </div>
+            </div>
             <div className="col-md-3">
-              <label className="form-label small text-muted">Estado</label>
-              <select className="form-select" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
-                <option value="Todos">Todos</option>
+              <label className="form-label" htmlFor="filtro-estado">Estado</label>
+              <select id="filtro-estado" className="form-select" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+                <option value="Todos">Todos los estados</option>
                 <option value="Pendiente">Pendiente</option>
                 <option value="En proceso">En proceso</option>
                 <option value="Finalizada">Finalizada</option>
               </select>
             </div>
             <div className="col-md-3">
-              <label className="form-label small text-muted">Cargo</label>
-              <input type="text" className="form-control" placeholder="Buscar por cargo..." value={filtroCargo} onChange={(e) => setFiltroCargo(e.target.value)} />
-            </div>
-            <div className="col-md-3">
-              <label className="form-label small text-muted">Candidato</label>
-              <input type="text" className="form-control" placeholder="Buscar por nombre..." value={filtroCandidato} onChange={(e) => setFiltroCandidato(e.target.value)} />
-            </div>
-            <div className="col-md-2">
-              <label className="form-label small text-muted">Fecha</label>
-              <input type="date" className="form-control" value={filtroFecha} onChange={(e) => setFiltroFecha(e.target.value)} />
+              <label className="form-label" htmlFor="filtro-fecha">Fecha de solicitud</label>
+              <input id="filtro-fecha" type="date" className="form-control" value={filtroFecha} onChange={(e) => setFiltroFecha(e.target.value)} />
             </div>
             <div className="col-md-1">
               <button
+                type="button"
                 className="btn btn-outline-secondary w-100 solicitudes-filtros__limpiar"
                 onClick={limpiarFiltros}
                 title="Limpiar filtros"
@@ -354,11 +405,9 @@ function Solicitudes() {
               <th className="text-nowrap">Nº</th>
               <th className="text-nowrap">Candidato</th>
               <th className="text-nowrap">Cargo</th>
-              <th className="text-nowrap">Familia de cargo</th>
               <th className="text-nowrap">Fecha solicitud</th>
               <th className="text-nowrap">Estado</th>
               <th className="text-nowrap">Responsable</th>
-              <th className="text-nowrap">Aspectos a indagar</th>
               <th className="text-nowrap">Acciones</th>
             </tr>
           </thead>
@@ -367,16 +416,10 @@ function Solicitudes() {
               <tr key={s.id}>
                 <td>#{s.id}</td>
                 <td>{nombreCandidato(s.candidatoId)}</td>
-                <td>{s.cargo}</td>
-                <td>{s.familiaCargo}</td>
+                <td>{s.cargo}<span className="d-block small text-muted">{s.familiaCargo}</span></td>
                 <td>{s.fechaSolicitud}</td>
                 <td><span className={`badge badge-estado ${colorEstado(s.estado)}`}>{s.estado}</span></td>
                 <td>{s.responsable}</td>
-                <td>
-                  <div className="solicitudes-aspectos-resumen" title={s.aspectosIndagar || undefined}>
-                    <TextoSano valor={s.aspectosIndagar} />
-                  </div>
-                </td>
                 <td>
                   <div className="d-flex align-items-center gap-2">
                   <button
@@ -400,7 +443,7 @@ function Solicitudes() {
               </tr>
             ))}
             {solicitudesFiltradas.length === 0 && (
-              <tr><td colSpan="9" className="text-center text-muted py-4">
+              <tr><td colSpan="7" className="text-center text-muted py-4">
                 <i className="bi bi-inbox fs-3 d-block mb-2"></i>
                 No hay solicitudes que coincidan con los filtros.
               </td></tr>

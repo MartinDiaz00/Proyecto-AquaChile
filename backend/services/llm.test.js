@@ -34,7 +34,10 @@ test("agrupa los perfiles con datos y separa los que no tienen información prof
     assert.equal(body.messages[1].content.includes("P1"), true);
     assert.equal(body.messages[1].content.includes("P2"), false);
     assert.equal(body.stream, false);
+    assert.equal(body.options.num_predict, 1000);
+    assert.equal(body.options.temperature, 0);
     assert.equal(typeof body.format, "object");
+    assert.deepEqual(body.format.properties.grupos.items.properties.codigosPerfiles.items.enum, ["P1"]);
     return new Response(JSON.stringify({
       message: {
         content: JSON.stringify({
@@ -52,6 +55,30 @@ test("agrupa los perfiles con datos y separa los que no tienen información prof
   const mapa = await agruparPerfilesProfesionales(perfiles);
   assert.deepEqual(mapa.grupos[0].codigosPerfiles, ["P1"]);
   assert.deepEqual(mapa.sinDatos, ["P2"]);
+});
+
+test("limita el texto de cada perfil para no agotar el contexto del mapa", async (t) => {
+  t.mock.method(global, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const entrada = JSON.parse(body.messages[1].content.split(":\n")[1]);
+    assert.equal(entrada[0].perfilProfesional.length, 450);
+    assert.equal(entrada[0].educacion.length, 220);
+    assert.equal(entrada[0].habilidades.length, 350);
+    return new Response(JSON.stringify({
+      message: {
+        content: JSON.stringify({
+          grupos: [{ nombre: "Grupo", descripcion: "Descripción", habilidades: [], codigosPerfiles: ["P1"] }],
+        }),
+      },
+    }));
+  });
+
+  await agruparPerfilesProfesionales([{
+    ...perfiles[0],
+    perfilProfesional: "a".repeat(900),
+    educacion: "b".repeat(500),
+    habilidades: "c".repeat(700),
+  }]);
 });
 
 test("rechaza grupos si la IA omite o duplica perfiles", async (t) => {

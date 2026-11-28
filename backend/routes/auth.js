@@ -32,6 +32,30 @@ function crearToken(user) {
   });
 }
 
+// Directorio para el selector de acceso del entorno académico. Nunca expone
+// contraseñas ni hashes. Puede desactivarse con LOGIN_ACCOUNT_SELECTOR=false.
+router.get("/cuentas", async (_req, res) => {
+  if (process.env.LOGIN_ACCOUNT_SELECTOR === "false") return res.json([]);
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.nombre, u.email, r.nombre AS rol
+       FROM usuarios_sistema u
+       JOIN roles_sistema r ON r.id = u.rol_id
+       WHERE u.activo = TRUE
+       ORDER BY r.nombre, u.nombre`
+    );
+    return res.json(result.rows.map((row) => ({
+      id: Number(row.id),
+      nombre: row.nombre,
+      email: row.email,
+      rol: row.rol,
+    })));
+  } catch (error) {
+    console.error("Error listando cuentas de acceso:", error);
+    return res.status(500).json({ mensaje: "No se pudieron cargar las cuentas. Puedes ingresar manualmente." });
+  }
+});
+
 router.post("/login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();

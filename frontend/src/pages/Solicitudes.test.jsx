@@ -38,7 +38,7 @@ describe("Solicitudes", () => {
     useToast.mockReturnValue({ mostrarToast: vi.fn() });
   });
 
-  it("muestra el estado pendiente con estilo legible y resume aspectos en la tabla", () => {
+  it("muestra el estado pendiente y mantiene una tabla simple y legible", () => {
     const { container } = render(
       <MemoryRouter>
         <Solicitudes />
@@ -46,8 +46,8 @@ describe("Solicitudes", () => {
     );
 
     expect(container.querySelector(".badge-estado--pendiente")).toBeTruthy();
-    expect(container.querySelector(".solicitudes-aspectos-resumen")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Fecha solicitud" }).classList.contains("text-nowrap")).toBe(true);
+    expect(screen.queryByRole("columnheader", { name: "Aspectos a indagar" })).toBeNull();
   });
 
   it("abre el detalle completo de aspectos desde Ver y permite cerrarlo con Escape", () => {

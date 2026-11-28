@@ -8,9 +8,10 @@ Aplicación Full Stack para gestionar candidatos, solicitudes y evaluaciones psi
 - Base de datos: PostgreSQL en Neon.
 
 ## Cambios de esta versión
-- Login real con correo y contraseña.
+- Interfaz unificada y adaptable, con navegación lateral agrupada por tareas y acciones secundarias plegables.
+- Login renovado con selector de cuentas activas, ingreso manual, contraseña visible/oculta y sesión persistente opcional.
 - Contraseñas almacenadas como hash con bcrypt.
-- Sesiones mediante JWT.
+- Sesiones mediante JWT, conservadas en el navegador solo cuando el usuario lo solicita.
 - Roles y permisos comprobados también en el backend.
 - Pantalla de administración de usuarios, disponible solo para Administrador académico.
 - Formulario de contacto con envío de correo mediante Resend desde el backend.
@@ -104,6 +105,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 Edita `backend/.env` y completa estas variables, conservando tu `DATABASE_URL` actual si ya estaba configurada:
 - `DATABASE_URL`: cadena de conexión de Neon.
 - `JWT_SECRET`: secreto aleatorio largo, mínimo 32 caracteres.
+- `LOGIN_ACCOUNT_SELECTOR`: `true` por defecto para la demostración académica; muestra nombre, correo y rol de las cuentas activas en el login, nunca contraseñas. Usa `false` en producción para dejar solo el ingreso manual y las cuentas recientes del navegador.
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`: credenciales para crear el primer administrador. La contraseña debe tener al menos 12 caracteres.
 - Para activar Google Drive, completa las variables `GOOGLE_*` descritas en la sección siguiente.
 
@@ -136,23 +138,25 @@ o dirección. La función envía al modelo únicamente el nombre del cargo y su 
 no envía datos del candidato ni notas de evaluación. Mantén Ollama en ejecución
 mientras uses las sugerencias.
 
-El mapa de talento también usa Ollama local y solo agrupa por habilidades, educación,
-área de cargo y experiencia explícitamente descrita. No envía nombres, correos ni
-teléfonos al modelo, y no evalúa ni recomienda personas para contratación.
+El mapa de talento usa por defecto un **agrupador local e inmediato**, sin Ollama ni servicios externos. Aplica reglas transparentes sobre habilidades, educación, área de cargo y experiencia explícitamente descrita; no puntúa ni recomienda personas para contratación. Los perfiles sin información profesional se muestran por separado.
 
-La detección de posibles duplicados compara nombres, correo, teléfono y datos
-profesionales mediante Ollama local. Esos campos se procesan únicamente en el equipo
-donde corre Ollama; las coincidencias son sugerencias y deben confirmarse manualmente.
-La aplicación nunca fusiona ni elimina registros automáticamente.
+Para probar la agrupación experimental con IA local, configura `MAPA_TALENTO_USAR_IA=true` en `backend/.env`, mantén Ollama activo y acepta tiempos de varios minutos en CPU. Ese modo no envía nombres, correos ni teléfonos al modelo. **No es necesario para presentar el mapa.**
 
-La **Planilla inteligente** reúne por candidato las habilidades y experiencia
-sugeridas por la IA, citas verificables de los campos profesionales, cargos
-relacionados disponibles en el sistema y posibles duplicados. Se accede desde la
-navegación principal, se puede exportar a Excel y cada fila tiene un estado de
-revisión humana que se conserva en el navegador actual. Su análisis usa el perfil
-profesional, educación y habilidades registrados; no procesa los CV adjuntos.
-Solo muestra citas que pueden verificarse en el texto original y no decide
-contrataciones.
+La detección de posibles duplicados usa por defecto una comparación local e inmediata
+de nombre, correo y teléfono; no requiere Ollama. La similitud profesional por sí sola
+no marca a dos personas como duplicadas. Las coincidencias son sugerencias y deben
+confirmarse manualmente. La aplicación nunca fusiona ni elimina registros automáticamente.
+El análisis experimental con Ollama puede activarse con `POSIBLES_DUPLICADOS_USAR_IA=true`.
+
+La **Planilla inteligente** reúne por candidato habilidades explícitas, experiencia
+respaldada por texto, citas verificables, cargos relacionados disponibles en el sistema
+y posibles duplicados. Usa por defecto un análisis **local e inmediato, sin Ollama**,
+y funciona en los mismos perfiles profesionales sin enviar datos a servicios externos.
+Se accede desde la navegación principal, se puede exportar a Excel y cada fila tiene
+un estado de revisión humana que se conserva en el navegador actual. Su análisis usa
+el perfil profesional, educación y habilidades registrados; no procesa los CV adjuntos.
+Solo muestra citas que pueden verificarse en el texto original y no decide contrataciones.
+El modo experimental con IA local puede activarse con `PLANILLA_INTELIGENTE_USAR_IA=true`.
 
 En **Candidatos**, el botón **Analizar con IA** extrae propuestas de perfil
 profesional, educación y habilidades desde un CV PDF o DOCX almacenado en Google
@@ -221,9 +225,10 @@ Abre la URL local que muestre Vite, normalmente `http://localhost:5173`.
 ## 4. Primer inicio de sesión
 Usa el correo y contraseña definidos en `backend/.env` en `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 
-Luego entra a **Usuarios** desde el menú para crear cuentas con sus roles. No existe una contraseña universal ni se debe seleccionar el rol desde el formulario de login.
+Luego entra a **Usuarios** desde el menú para crear cuentas con sus roles. En el login puedes seleccionar una cuenta activa o escribir el correo manualmente; siempre debes ingresar su contraseña. No existe una contraseña universal ni se puede cambiar el rol desde el formulario: el rol lo asigna el backend. La opción **Mantener sesión iniciada** guarda la sesión en este navegador; si se desmarca, la sesión dura solo hasta cerrar la pestaña.
 
 ## Endpoints de autenticación
+- `GET /api/auth/cuentas` — lista cuentas activas para el selector del login, sin contraseñas ni hashes; se desactiva con `LOGIN_ACCOUNT_SELECTOR=false`.
 - `POST /api/auth/login` — recibe `{ "email": "...", "password": "..." }`.
 - `GET /api/auth/me` — devuelve el usuario asociado al token.
 - `GET /api/auth/usuarios` — lista usuarios; requiere Administrador académico.
@@ -237,9 +242,9 @@ Luego entra a **Usuarios** desde el menú para crear cuentas con sus roles. No e
 - `GET /api/solicitudes`, `POST /api/solicitudes`, `PATCH /api/solicitudes/:id/estado`.
 - `GET /api/evaluaciones/:solicitudId`, `POST /api/evaluaciones`.
 - `POST /api/ia/aspectos-indagar` — sugiere aspectos de entrevista usando el cargo y su familia; requiere Administrador académico o Analista de Reclutamiento.
-- `POST /api/ia/mapa-talento` — agrupa perfiles por similitud profesional usando Ollama local; requiere Administrador académico o Analista de Reclutamiento.
-- `POST /api/ia/posibles-duplicados` — identifica pares de candidatos que podrían ser duplicados con Ollama local; requiere Administrador académico o Analista de Reclutamiento.
-- `POST /api/ia/planilla-inteligente` — extrae sugerencias profesionales con evidencia verificable para la planilla; requiere Administrador académico o Analista de Reclutamiento.
+- `POST /api/ia/mapa-talento` — agrupa perfiles por similitud profesional con reglas locales inmediatas; `MAPA_TALENTO_USAR_IA=true` activa opcionalmente Ollama. Requiere Administrador académico o Analista de Reclutamiento.
+- `POST /api/ia/posibles-duplicados` — identifica pares con coincidencias explícitas localmente; `POSIBLES_DUPLICADOS_USAR_IA=true` activa opcionalmente Ollama. Requiere Administrador académico o Analista de Reclutamiento.
+- `POST /api/ia/planilla-inteligente` — extrae sugerencias profesionales con evidencia verificable localmente; `PLANILLA_INTELIGENTE_USAR_IA=true` activa opcionalmente Ollama. Requiere Administrador académico o Analista de Reclutamiento.
 - `POST /api/ia/analizar-cv` — analiza un CV PDF/DOCX en Google Drive y devuelve propuestas con citas verificables; requiere Administrador académico o Analista de Reclutamiento.
 - `POST /api/ia/recomendar-candidatos` — busca perfiles con coincidencias laborales explícitas para el cargo; requiere Administrador académico o Analista de Reclutamiento.
 - `GET /api/calendario/eventos` — consulta eventos de la aplicación en Google Calendar; requiere sesión.
@@ -248,6 +253,24 @@ Luego entra a **Usuarios** desde el menú para crear cuentas con sus roles. No e
 Todos devuelven `400` con un mensaje en español cuando el dato es inválido
 (formato de correo, fecha, largo máximo, candidato o solicitud inexistente,
 o texto con caracteres de codificación rotos).
+
+## Datos ficticios para demostrar el Mapa de Talento
+
+El proyecto incluye `backend/scripts/poblar-candidatos-demo.js` con 10 candidatos ficticios de operaciones acuícolas, calidad, mantenimiento, personas y logística. Hay perfiles sólidos, un perfil parcial y otro sin información profesional para comprobar todos los estados del mapa. Los correos usan el dominio reservado `example.com` y no representan personas reales.
+
+Desde `backend`, la inspección no modifica datos:
+
+```powershell
+node scripts/poblar-candidatos-demo.js
+```
+
+**Advertencia:** el siguiente comando reemplaza todos los candidatos. También elimina sus solicitudes, evaluaciones y referencias de CV, e intenta borrar los CV asociados de Google Drive. No elimina archivos antiguos almacenados directamente en OneDrive.
+
+```powershell
+node scripts/poblar-candidatos-demo.js --aplicar
+```
+
+La carga se ejecuta en una transacción y verifica el conteo final. Si falla la parte de base de datos, la transacción se revierte para evitar cambios parciales.
 
 ## Importante antes de desplegar
 - Configura `DATABASE_URL` y `JWT_SECRET` en el entorno del backend (por ejemplo Render).

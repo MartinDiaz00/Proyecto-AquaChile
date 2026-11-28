@@ -67,7 +67,7 @@ export function DataProvider({ children }) {
   const flujoEstados = ["Pendiente", "En proceso", "Finalizada"];
 
   useEffect(() => {
-    const token = localStorage.getItem("tokenSGP");
+    const token = localStorage.getItem("tokenSGP") || sessionStorage.getItem("tokenSGP");
     if (!token) {
       setCargando(false);
       return undefined;

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import * as XLSX from "xlsx";
+import { agregarHojaProfesional, crearLibroProfesional, guardarExcelProfesional } from "../utils/excel";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import { apiFetch } from "../services/api";
+import PageHeader from "../components/PageHeader";
 
 const CLAVE_ESTADOS = "planilla-inteligente-estados-v1";
 const ESTADOS_REVISION = {
@@ -152,20 +153,85 @@ function PlanillaInteligente() {
         "Motivos y evidencia de cargos": cargos.map((item) => `${item.cargo}: ${item.motivo} Evidencia: ${item.evidencia}`).join("\n"),
         "Posibles duplicados": (duplicadosPorId.get(candidato.id) || []).join("\n"),
         "Estado de revisión": ESTADOS_REVISION[estadosRevision[candidato.id]] || ESTADOS_REVISION.pendiente,
-        "Advertencias de IA": (perfil.advertencias || []).join(" "),
+        "Advertencias de revisión": (perfil.advertencias || []).join(" "),
       };
     });
 
-    const hoja = XLSX.utils.json_to_sheet(filas);
-    hoja["!cols"] = [
-      { wch: 24 }, { wch: 30 }, { wch: 18 }, { wch: 24 }, { wch: 22 },
-      { wch: 36 }, { wch: 60 }, { wch: 42 }, { wch: 60 }, { wch: 30 },
-      { wch: 65 }, { wch: 45 }, { wch: 24 }, { wch: 55 },
-    ];
-    if (hoja["!ref"]) hoja["!autofilter"] = { ref: hoja["!ref"] };
-    const libro = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(libro, hoja, "Planilla inteligente");
-    XLSX.writeFile(libro, `Planilla_Inteligente_Candidatos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const paresUnicos = new Map();
+    for (const par of duplicadosPorId.values().flatMap((valor) => valor)) {
+      if (!par.candidatoA || !par.candidatoB) continue;
+      const clave = [par.candidatoA, par.candidatoB].sort((a, b) => a - b).join("-");
+      if (!paresUnicos.has(clave)) paresUnicos.set(clave, par);
+    }
+    // Se recuperan los pares originales sin duplicarlos por cada dirección.
+    const paresOriginales = duplicados.filter((par, indice, lista) => {
+      const clave = [par.candidatoA, par.candidatoB].sort((a, b) => a - b).join("-");
+      return lista.findIndex((otro) => [otro.candidatoA, otro.candidatoB].sort((a, b) => a - b).join("-") === clave) === indice;
+    });
+    const paresDuplicados = (paresOriginales.length ? paresOriginales : [...paresUnicos.values()]).map((par) => [
+      candidatoPorId.get(par.candidatoA)?.nombre || `Candidato ${par.candidatoA}`,
+      candidatoPorId.get(par.candidatoB)?.nombre || `Candidato ${par.candidatoB}`,
+      par.nivel || "media",
+      (par.motivos || []).join("; "),
+      "Revisar manualmente antes de corregir o fusionar registros.",
+    ]);
+
+    const evidencias = filas.flatMap((fila) => [
+      ["Evidencia de habilidades", fila["Evidencia de habilidades"]],
+      ["Evidencia de experiencia", fila["Evidencia de experiencia"]],
+      ["Motivos y evidencia de cargos", fila["Motivos y evidencia de cargos"]],
+    ].filter(([, contenido]) => contenido).map(([seccion, contenido]) => [fila.Nombre, seccion, contenido]));
+    const habilidadesTotal = filas.reduce((total, fila) => total + (fila["Habilidades sugeridas"] ? fila["Habilidades sugeridas"].split("; ").length : 0), 0);
+    const experienciasTotal = filas.reduce((total, fila) => total + (fila["Experiencia sugerida"] ? fila["Experiencia sugerida"].split("; ").length : 0), 0);
+    const libro = crearLibroProfesional();
+
+    agregarHojaProfesional(libro, "Resumen", {
+      title: "Planilla inteligente · AquaChile",
+      subtitle: "Sugerencias locales con evidencia literal y revisión humana",
+      headers: ["Indicador", "Valor"],
+      rows: [
+        ["Candidatos", candidatos.length],
+        ["Habilidades sugeridas", habilidadesTotal],
+        ["Experiencias sugeridas", experienciasTotal],
+        ["Posibles duplicados", paresDuplicados.length],
+        ["Revisados y confirmados", candidatos.filter((candidato) => (estadosRevision[candidato.id] || "pendiente") === "confirmado").length],
+        ["Generado el", new Date().toLocaleString("es-CL")],
+      ],
+      footnote: "La IA no toma decisiones de contratación. Las evidencias se muestran literalmente y cada fila requiere revisión humana.",
+      freezeFirstColumn: false,
+    });
+    agregarHojaProfesional(libro, "Planilla inteligente", {
+      title: "Planilla inteligente de candidatos",
+      subtitle: "Habilidades, experiencia, cargos relacionados y revisión",
+      headers: [
+        "Nombre", "Correo", "Teléfono", "Cargo registrado", "Familia de cargo", "Habilidades sugeridas",
+        "Experiencia sugerida", "Cargos relacionados", "Estado de revisión", "Advertencias de revisión",
+      ],
+      rows: filas.map((fila) => [
+        fila.Nombre, fila.Correo, fila["Teléfono"], fila["Cargo registrado"], fila["Familia de cargo"], fila["Habilidades sugeridas"],
+        fila["Experiencia sugerida"], fila["Cargos relacionados"], fila["Estado de revisión"], fila["Advertencias de revisión"],
+      ]),
+      metadata: [["Registros", candidatos.length]],
+      footnote: "La evidencia literal se detalla en la hoja “Evidencias”. Los posibles duplicados no se fusionan automáticamente.",
+    });
+    agregarHojaProfesional(libro, "Evidencias", {
+      title: "Evidencias verificables",
+      subtitle: "Citas literales de perfil, educación, habilidades y cargos",
+      headers: ["Candidato", "Sección", "Evidencia original"],
+      rows: evidencias,
+      metadata: [["Registros con evidencia", evidencias.length]],
+      footnote: "Cada cita aparece textualmente en los datos registrados; no se han inventado experiencias ni atributos.",
+    });
+    agregarHojaProfesional(libro, "Posibles duplicados", {
+      title: "Posibles duplicados",
+      subtitle: "Solo coincidencias explícitas; revisión humana obligatoria",
+      headers: ["Candidato A", "Candidato B", "Prioridad", "Motivos", "Acción recomendada"],
+      rows: paresDuplicados,
+      metadata: [["Pares detectados", paresDuplicados.length]],
+      footnote: "No se ha fusionado ni eliminado ningún registro.",
+    });
+
+    guardarExcelProfesional(libro, `Planilla_Inteligente_Candidatos_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const sugerenciasPorId = new Map((analisis || []).map((perfil) => [perfil.candidatoId, perfil]));
@@ -178,38 +244,28 @@ function PlanillaInteligente() {
 
   return (
     <div className="container mt-4 pb-4 planilla-inteligente">
-      <header className="candidatos-header d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-          <h2><i className="bi bi-file-earmark-spreadsheet-fill me-2"></i>Planilla inteligente</h2>
-          <p>Revisa sugerencias profesionales con evidencia y expórtalas a Excel.</p>
-        </div>
-        <div className="d-flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-light"
-            onClick={analizarCandidatos}
-            disabled={analizando || candidatos.length === 0}
-          >
-            <i className={`bi ${analizando ? "bi-arrow-repeat" : "bi-stars"} me-2`}></i>
-            {analizando
-              ? faseAnalisis === "duplicados" ? "Revisando duplicados..." : "Analizando perfiles..."
-              : analisis ? "Actualizar análisis" : "Analizar con IA"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-light"
-            onClick={exportarExcel}
-            disabled={!analisis || candidatos.length === 0}
-          >
-            <i className="bi bi-download me-2"></i>Descargar Excel
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        icon="bi-file-earmark-spreadsheet-fill"
+        eyebrow="Análisis y apoyo"
+        title="Planilla inteligente"
+        description="Revisa sugerencias profesionales con evidencia y expórtalas a Excel."
+        actions={(
+          <>
+            <button type="button" className="btn btn-outline-secondary" onClick={exportarExcel} disabled={!analisis || candidatos.length === 0}>
+              <i className="bi bi-download me-1"></i>Descargar Excel
+            </button>
+            <button type="button" className="btn btn-primary" onClick={analizarCandidatos} disabled={analizando || candidatos.length === 0}>
+              <i className={`bi ${analizando ? "bi-arrow-repeat" : "bi-stars"} me-1`}></i>
+              {analizando ? faseAnalisis === "duplicados" ? "Revisando duplicados..." : "Analizando perfiles..." : analisis ? "Actualizar análisis" : "Generar planilla"}
+            </button>
+          </>
+        )}
+      />
 
       <div className="alert alert-info" role="note">
-        <strong>La IA solo propone; la revisión humana es necesaria.</strong>{" "}
-        Las evidencias deben aparecer literalmente en los datos registrados. El análisis usa
-        perfil profesional, educación y habilidades; no lee los archivos CV adjuntos. Los estados
+        <strong>Sugerencias locales; la revisión humana es necesaria.</strong>{" "}
+        Las evidencias aparecen literalmente en los datos registrados. El análisis usa perfil
+        profesional, educación y habilidades; no lee CV adjuntos ni requiere Ollama. Los estados
         de revisión se guardan en este navegador.
       </div>
 

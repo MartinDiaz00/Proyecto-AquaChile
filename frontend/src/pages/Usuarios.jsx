@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import PageHeader from "../components/PageHeader";
 
 const ROLES = [
   "Administrador académico",
@@ -89,7 +90,12 @@ export default function Usuarios() {
 
   return (
     <div className="container mt-4 mb-5">
-      <h2 className="text-dark mb-4"><i className="bi bi-person-gear me-2"></i>Administración de usuarios</h2>
+      <PageHeader
+        icon="bi-person-gear"
+        eyebrow="Administración"
+        title="Usuarios y permisos"
+        description="Crea cuentas y administra el acceso según cada rol."
+      />
 
       <div className="card border-0 shadow-sm mb-4">
         <div className="card-body p-4">
@@ -165,8 +171,8 @@ export default function Usuarios() {
                           <>
                             {confirmando === u.id ? (
                               <div className="d-flex gap-2">
-                                <button className="btn btn-sm btn-success" onClick={() => cambiarEstado(u.id, u.email, !u.activo)}>
-                                  <i className="bi bi-check me-1"></i>{u.activo ? "Activar" : "Desactivar"}
+                                <button className={`btn btn-sm ${u.activo ? "btn-outline-danger" : "btn-outline-success"}`} onClick={() => cambiarEstado(u.id, u.email, !u.activo)}>
+                                  <i className={`bi ${u.activo ? "bi-pause" : "bi-check"} me-1`}></i>Confirmar {u.activo ? "desactivación" : "activación"}
                                 </button>
                                 <button className="btn btn-sm btn-outline-secondary" onClick={() => setConfirmando(null)}>
                                   <i className="bi bi-x me-1"></i>Cancelar

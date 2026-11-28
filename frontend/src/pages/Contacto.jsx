@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useToast } from "../context/ToastContext";
 import { enviarMensajeContacto } from "../services/contacto";
+import PageHeader from "../components/PageHeader";
 
 function Contacto() {
   const { mostrarToast } = useToast();
@@ -47,12 +48,12 @@ function Contacto() {
 
   return (
     <div className="container mt-4 mb-5">
-      <header className="candidatos-header">
-        <h2>
-          <i className="bi bi-envelope-paper-fill me-2"></i>Contacto
-        </h2>
-        <p>Envíanos tus consultas sobre el proyecto AquaChile.</p>
-      </header>
+      <PageHeader
+        icon="bi-question-circle-fill"
+        eyebrow="Ayuda y soporte"
+        title="Contacto"
+        description="Resuelve tus dudas sobre el sistema con el equipo del proyecto."
+      />
 
       <section className="bg-white rounded-4 shadow-sm p-3 p-md-4" aria-labelledby="titulo-formulario-contacto">
         <h3 id="titulo-formulario-contacto" className="h5 mb-3">Formulario de contacto</h3>

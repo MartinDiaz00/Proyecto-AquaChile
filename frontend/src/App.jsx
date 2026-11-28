@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DataProvider, useData } from "./context/DataContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -62,7 +62,16 @@ function AppShell() {
           <Route path="/solicitudes/:id" element={<DetalleSolicitud />} />
           <Route path="/usuarios" element={<SoloConPermiso permiso="usuarios"><Usuarios /></SoloConPermiso>} />
           <Route path="/contacto" element={<Contacto />} />
-          <Route path="*" element={<div className="container mt-5"><div className="alert alert-warning">Página no encontrada.</div></div>} />
+          <Route path="*" element={(
+            <div className="container mt-4">
+              <div className="estado-vacio">
+                <i className="bi bi-compass"></i>
+                <h1 className="h4">No encontramos esta página</h1>
+                <p>El enlace puede haber cambiado o ya no estar disponible.</p>
+                <Link to="/" className="btn btn-primary mt-2"><i className="bi bi-house me-1"></i>Volver al Dashboard</Link>
+              </div>
+            </div>
+          )} />
         </Route>
       </Routes>
     </BrowserRouter>

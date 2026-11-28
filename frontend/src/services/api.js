@@ -11,7 +11,7 @@ async function safeJson(res) {
 }
 
 export async function apiFetch(path, options = {}) {
-  const token = localStorage.getItem("tokenSGP");
+  const token = localStorage.getItem("tokenSGP") || sessionStorage.getItem("tokenSGP");
   const headers = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -29,8 +29,10 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (response.status === 401) {
-    localStorage.removeItem("tokenSGP");
-    localStorage.removeItem("usuarioSGP");
+    for (const storage of [localStorage, sessionStorage]) {
+      storage.removeItem("tokenSGP");
+      storage.removeItem("usuarioSGP");
+    }
     window.dispatchEvent(new Event("sgp-session-expired"));
   }
 

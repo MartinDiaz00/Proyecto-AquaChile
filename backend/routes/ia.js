@@ -4,15 +4,17 @@ const { sanearTexto, excedeLargo, mensajeExcedeLargo } = require("../utils/texto
 const {
   sugerirAspectosIndagar,
   generarPreguntasEntrevista,
-  agruparPerfilesProfesionales,
-  detectarPosiblesDuplicados,
+  agruparPerfilesProfesionales: agruparPerfilesProfesionalesConIA,
+  detectarPosiblesDuplicados: detectarPosiblesDuplicadosConIA,
   buscarPerfilesParaCargo,
-  analizarPerfilesParaPlanilla,
+  analizarPerfilesParaPlanilla: analizarPerfilesParaPlanillaConIA,
   analizarCv,
 } = require("../services/llm.jsx");
 const { descargarArchivo, GoogleDriveError } = require("../services/googleDrive");
 const { extraerTextoCv, CvExtractionError, MIME_PDF, MIME_DOCX } = require("../services/cvExtractor");
 const pool = require("../db");
+const { agruparPerfilesProfesionales } = require("../services/mapaTalento");
+const { analizarPerfilesLocal, detectarPosiblesDuplicadosLocal } = require("../services/planillaLocal");
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -184,7 +186,9 @@ router.post("/mapa-talento", requireRole(...CREADORES), limitar, async (_req, re
       educacion: candidato.educacion || "",
       habilidades: candidato.habilidades || "",
     }));
-    const mapa = await agruparPerfilesProfesionales(perfiles);
+    const mapa = process.env.MAPA_TALENTO_USAR_IA === "true"
+      ? await agruparPerfilesProfesionalesConIA(perfiles)
+      : agruparPerfilesProfesionales(perfiles);
     const idPorCodigo = new Map(perfiles.map((perfil) => [perfil.codigo, perfil.id]));
     res.json({
       grupos: mapa.grupos.map((grupo) => ({
@@ -197,7 +201,11 @@ router.post("/mapa-talento", requireRole(...CREADORES), limitar, async (_req, re
     });
   } catch (error) {
     console.error("Error generando mapa de talento:", error);
-    res.status(502).json({ error: "No se pudo generar el mapa de talento. Verifica que Ollama esté activo." });
+    res.status(esTiempoAgotado(error) ? 504 : 502).json({
+      error: esTiempoAgotado(error)
+        ? "El análisis superó el tiempo disponible. Inténtalo nuevamente; en equipos con CPU puede tardar unos minutos."
+        : "No se pudo generar el mapa de talento. Verifica que Ollama esté activo.",
+    });
   }
 });
 
@@ -230,10 +238,10 @@ router.post("/planilla-inteligente", requireRole(...CREADORES), limitar, async (
       educacion: candidato.educacion || "",
       habilidades: candidato.habilidades || "",
     }));
-    const sugerencias = await analizarPerfilesParaPlanilla(
-      perfiles,
-      resultadoCargos.rows.map((fila) => fila.cargo)
-    );
+    const cargosDisponibles = resultadoCargos.rows.map((fila) => fila.cargo);
+    const sugerencias = process.env.PLANILLA_INTELIGENTE_USAR_IA === "true"
+      ? await analizarPerfilesParaPlanillaConIA(perfiles, cargosDisponibles)
+      : analizarPerfilesLocal(perfiles, cargosDisponibles);
     const perfilPorCodigo = new Map(perfiles.map((perfil) => [perfil.codigo, perfil]));
     res.json({
       perfiles: sugerencias.map((sugerencia) => ({
@@ -248,8 +256,8 @@ router.post("/planilla-inteligente", requireRole(...CREADORES), limitar, async (
     console.error("Error generando planilla inteligente de candidatos:", error);
     res.status(esTiempoAgotado(error) ? 504 : 502).json({
       error: esTiempoAgotado(error)
-        ? "Ollama tardó demasiado en analizar los perfiles. Espera a que termine cualquier otra consulta y vuelve a intentarlo."
-        : "No se pudo analizar la planilla. Verifica que Ollama esté activo y que los perfiles tengan datos válidos.",
+        ? "El análisis superó el tiempo disponible. Vuelve a intentarlo."
+        : "No se pudo analizar la planilla. Revisa los perfiles y los datos registrados.",
     });
   }
 });
@@ -274,7 +282,9 @@ router.post("/posibles-duplicados", requireRole(...CREADORES), limitar, async (_
       educacion: candidato.educacion || "",
       habilidades: candidato.habilidades || "",
     }));
-    const pares = await detectarPosiblesDuplicados(perfiles);
+    const pares = process.env.POSIBLES_DUPLICADOS_USAR_IA === "true"
+      ? await detectarPosiblesDuplicadosConIA(perfiles)
+      : detectarPosiblesDuplicadosLocal(perfiles);
     const perfilPorCodigo = new Map(perfiles.map((perfil) => [perfil.codigo, perfil]));
     res.json({
       pares: pares.map((par) => ({
@@ -288,8 +298,8 @@ router.post("/posibles-duplicados", requireRole(...CREADORES), limitar, async (_
     console.error("Error detectando posibles duplicados:", error);
     res.status(esTiempoAgotado(error) ? 504 : 502).json({
       error: esTiempoAgotado(error)
-        ? "Ollama tardó demasiado en revisar duplicados. Inténtalo nuevamente cuando termine la planilla inteligente."
-        : "No se pudieron revisar posibles duplicados. Verifica que Ollama esté activo.",
+        ? "La revisión superó el tiempo disponible. Vuelve a intentarlo."
+        : "No se pudieron revisar posibles duplicados.",
     });
   }
 });

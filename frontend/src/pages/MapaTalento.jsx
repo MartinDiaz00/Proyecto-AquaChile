@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useData } from "../context/DataContext";
 import { apiFetch } from "../services/api";
+import PageHeader from "../components/PageHeader";
 
 const COLORES_GRUPO = [
-  { fondo: "#d9f3ef", borde: "#168a80", punto: "#087f75" },
-  { fondo: "#e0eafe", borde: "#4b6fc5", punto: "#3558ad" },
-  { fondo: "#ffeadc", borde: "#cf7543", punto: "#b65b2d" },
-  { fondo: "#eee5fa", borde: "#8a64b4", punto: "#714a9c" },
-  { fondo: "#fbe3eb", borde: "#c75d7b", punto: "#ae3f61" },
-  { fondo: "#e5edcf", borde: "#7b9144", punto: "#637b31" },
+  { fondo: "#e3f3f0", borde: "#72b7ae", punto: "#137a75" },
+  { fondo: "#e6eff5", borde: "#8fb2c6", punto: "#356b86" },
+  { fondo: "#edf3f5", borde: "#a1b6c0", punto: "#527788" },
+  { fondo: "#e2efed", borde: "#83b3aa", punto: "#387a70" },
+  { fondo: "#f8eee6", borde: "#ddb18f", punto: "#a6653d" },
+  { fondo: "#e8eef2", borde: "#a5b8c5", punto: "#536f83" },
 ];
 
 const ETIQUETAS_DE_PRUEBA = new Set(["a", "as", "c"]);
@@ -66,26 +67,23 @@ function MapaTalento() {
 
   return (
     <div className="container py-4">
-      <header className="candidatos-header d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-          <h2><i className="bi bi-diagram-3-fill me-2"></i>Mapa de talento</h2>
-          <p>Explora grupos de perfiles con experiencia y habilidades profesionales similares.</p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-light"
-          onClick={generarMapa}
-          disabled={cargando || candidatos.length === 0}
-        >
-          <i className={`bi ${cargando ? "bi-arrow-repeat" : "bi-stars"} me-2`}></i>
-          {cargando ? "Analizando perfiles..." : mapa ? "Actualizar mapa" : "Generar mapa"}
-        </button>
-      </header>
+      <PageHeader
+        icon="bi-diagram-3-fill"
+        eyebrow="Análisis y apoyo"
+        title="Mapa de talento"
+        description="Explora grupos de perfiles con experiencia y habilidades similares."
+        actions={(
+          <button type="button" className="btn btn-primary" onClick={generarMapa} disabled={cargando || candidatos.length === 0}>
+            <i className={`bi ${cargando ? "bi-arrow-repeat" : "bi-stars"} me-1`}></i>
+            {cargando ? "Analizando perfiles..." : mapa ? "Actualizar mapa" : "Generar mapa"}
+          </button>
+        )}
+      />
 
       <div className="alert alert-info" role="note">
-        <strong>Mapa descriptivo, no evaluativo.</strong> Ollama agrupa localmente según
+        <strong>Mapa descriptivo, no evaluativo.</strong> Agrupación local e inmediata según
         habilidades, educación, área de cargo y experiencia escrita en los perfiles.
-        No puntúa ni recomienda candidatos.
+        No puntúa ni recomienda candidatos y no depende de Ollama.
       </div>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
@@ -96,6 +94,15 @@ function MapaTalento() {
           <h3>Aún no hay perfiles para mostrar.</h3>
           <p>Registra candidatos antes de generar el mapa.</p>
         </div>
+      )}
+
+      {!mapa && candidatos.length > 0 && !cargando && (
+        <section className="estado-vacio" aria-labelledby="titulo-inicio-mapa">
+          <i className="bi bi-diagram-3"></i>
+          <h3 id="titulo-inicio-mapa">Visualiza las afinidades entre perfiles</h3>
+          <p>Genera el mapa para agrupar a los {candidatos.length} {candidatos.length === 1 ? "candidato registrado" : "candidatos registrados"} según su información profesional.</p>
+          <button type="button" className="btn btn-primary mt-2" onClick={generarMapa}><i className="bi bi-stars me-1"></i>Generar mi primer mapa</button>
+        </section>
       )}
 
       {mapa && (

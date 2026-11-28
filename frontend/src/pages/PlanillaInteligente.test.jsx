@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
+import { guardarExcelProfesional } from "../utils/excel";
 import PlanillaInteligente from "./PlanillaInteligente";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
@@ -9,14 +9,10 @@ import { apiFetch } from "../services/api";
 vi.mock("../context/DataContext", () => ({ useData: vi.fn() }));
 vi.mock("../context/ToastContext", () => ({ useToast: vi.fn() }));
 vi.mock("../services/api", () => ({ apiFetch: vi.fn() }));
-vi.mock("xlsx", () => ({
-  utils: {
-    json_to_sheet: vi.fn((rows) => ({ rows })),
-    book_new: vi.fn(() => ({})),
-    book_append_sheet: vi.fn(),
-  },
-  writeFile: vi.fn(),
-}));
+vi.mock("../utils/excel", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, guardarExcelProfesional: vi.fn() };
+});
 
 const candidato = {
   id: 8,
@@ -69,7 +65,7 @@ describe("PlanillaInteligente", () => {
       }));
 
     const { container } = render(<PlanillaInteligente />);
-    fireEvent.click(screen.getByRole("button", { name: "Analizar con IA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generar planilla" }));
 
     expect(await screen.findByText("Seguridad")).toBeTruthy();
     expect(container.querySelector(".planilla-habilidad").getAttribute("title"))
@@ -92,8 +88,10 @@ describe("PlanillaInteligente", () => {
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Descargar Excel" }));
-    expect(XLSX.writeFile).toHaveBeenCalledOnce();
-    expect(XLSX.utils.json_to_sheet.mock.calls[0][0][0]["Estado de revisión"]).toBe("Revisado y confirmado");
+    expect(guardarExcelProfesional).toHaveBeenCalledOnce();
+    const libro = guardarExcelProfesional.mock.calls[0][0];
+    expect(libro.SheetNames).toEqual(["Resumen", "Planilla inteligente", "Evidencias", "Posibles duplicados"]);
+    expect(Object.values(libro.Sheets["Planilla inteligente"]).some((celda) => celda?.v === "Revisado y confirmado")).toBe(true);
   });
 
   it("muestra la tarjeta con sus tres bloques y omite la alerta cuando no hay duplicados", async () => {
@@ -105,7 +103,7 @@ describe("PlanillaInteligente", () => {
 
     const { container } = render(<PlanillaInteligente />);
     expect(container.querySelector(".planilla-inteligente").classList.contains("mt-4")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Analizar con IA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generar planilla" }));
 
     expect(await screen.findByRole("heading", { name: "Habilidades sugeridas" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Experiencia sugerida" })).toBeTruthy();
