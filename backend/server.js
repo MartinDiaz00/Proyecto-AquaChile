@@ -12,6 +12,9 @@ const contactoRouter = require("./routes/contacto");
 const iaRouter = require("./routes/ia");
 const calendarioRouter = require("./routes/calendario");
 const googleFormRouter = require("./routes/googleForm");
+const ofertasRouter = require("./routes/ofertas");
+const postulacionesRouter = require("./routes/postulaciones");
+const { registrarDocumentacion } = require("./docs/openapi");
 
 const app = express();
 
@@ -28,6 +31,9 @@ app.use("/api/archivos", archivosRouter);
 app.use("/api/contacto", contactoRouter);
 app.use("/api/ia", iaRouter);
 app.use("/api/calendario", calendarioRouter);
+app.use("/api/ofertas", ofertasRouter);
+app.use("/api/postulaciones", postulacionesRouter);
+registrarDocumentacion(app);
 
 // Ruta raíz y health
 app.get("/health", (_req, res) => res.json({ ok: true }));

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import Login from "./Login";
 import { useAuth } from "../context/AuthContext";
 
@@ -25,7 +26,7 @@ describe("Login", () => {
   });
 
   it("permite elegir una cuenta real e ingresar con su contraseña", () => {
-    render(<Login />);
+    render(<MemoryRouter><Login /></MemoryRouter>);
 
     fireEvent.change(screen.getByLabelText("Cuenta de acceso"), { target: { value: "ana@aquachile.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "clave-segura" } });
@@ -36,7 +37,7 @@ describe("Login", () => {
   });
 
   it("mantiene el ingreso manual y permite no conservar la sesión", () => {
-    render(<Login />);
+    render(<MemoryRouter><Login /></MemoryRouter>);
 
     fireEvent.click(screen.getByRole("button", { name: "Ingreso manual" }));
     fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "manual@aquachile.cl" } });

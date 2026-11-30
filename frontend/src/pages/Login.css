@@ -132,6 +132,9 @@
 .login-submit:hover:not(:disabled) { background: var(--turquesa-oscuro); box-shadow: 0 9px 20px rgba(18,135,133,.23); transform: translateY(-1px); }
 .login-submit:disabled { border-color: #91b9b7; background: #91b9b7; cursor: not-allowed; opacity: .7; box-shadow: none; }
 
+.login-public-link { display: flex; align-items: center; justify-content: center; gap: .45rem; margin-top: 1rem; font-size: .68rem; }
+.login-public-link a { color: var(--turquesa-oscuro); font-weight: 650; text-decoration: none; }
+.login-public-link a:hover { text-decoration: underline; }
 .login-help { display: flex; align-items: flex-start; gap: .55rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e6ecef; color: #7a8c97; }
 .login-help > i { margin-top: .16rem; color: #7899a5; font-size: .75rem; }
 .login-help p { margin: 0; font-size: .62rem; line-height: 1.55; }

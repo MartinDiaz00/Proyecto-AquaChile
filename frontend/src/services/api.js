@@ -12,8 +12,9 @@ async function safeJson(res) {
 
 export async function apiFetch(path, options = {}) {
   const token = localStorage.getItem("tokenSGP") || sessionStorage.getItem("tokenSGP");
+  const esFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.body && !esFormData ? { "Content-Type": "application/json" } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };

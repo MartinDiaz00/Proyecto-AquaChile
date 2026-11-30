@@ -5,8 +5,8 @@ const AuthContext = createContext(null);
 const CLAVE_CUENTAS_RECIENTES = "cuentasRecientesSGP";
 
 const PERMISOS_POR_ROL = {
-  "Administrador académico": { candidatos: true, solicitudes: true, crearSolicitud: true, avanzar: true, evaluar: true, usuarios: true },
-  "Analista de Reclutamiento": { candidatos: true, solicitudes: true, crearSolicitud: true, avanzar: false, evaluar: false, usuarios: false },
+  "Administrador académico": { candidatos: true, solicitudes: true, crearSolicitud: true, avanzar: true, evaluar: true, usuarios: true, ofertas: true },
+  "Analista de Reclutamiento": { candidatos: true, solicitudes: true, crearSolicitud: true, avanzar: false, evaluar: false, usuarios: false, ofertas: true },
   "Profesional Evaluador": { candidatos: false, solicitudes: true, crearSolicitud: false, avanzar: true, evaluar: true, usuarios: false },
   "Jefatura o contraparte simulada": { candidatos: false, solicitudes: true, crearSolicitud: false, avanzar: false, evaluar: false, usuarios: false },
 };

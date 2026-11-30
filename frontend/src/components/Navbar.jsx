@@ -36,6 +36,7 @@ function Navbar() {
       titulo: "Gestión de talento",
       enlaces: [
         { to: "/candidatos", label: "Candidatos", icon: "bi-people-fill", mostrar: permisos.candidatos },
+        { to: "/ofertas", label: "Ofertas", icon: "bi-briefcase-fill", mostrar: permisos.ofertas },
         { to: "/solicitudes", label: "Solicitudes", icon: "bi-clipboard2-check-fill", mostrar: permisos.solicitudes },
         { to: "/calendario", label: "Agenda", icon: "bi-calendar2-week-fill", mostrar: permisos.solicitudes },
       ],

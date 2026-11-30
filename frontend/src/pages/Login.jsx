@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Brand from "../components/Brand";
 import "./Login.css";
@@ -197,6 +198,11 @@ function Login() {
               )}
             </button>
           </form>
+
+          <div className="login-public-link">
+            <i className="bi bi-briefcase" aria-hidden="true"></i>
+            <Link to="/oportunidades">Ver oportunidades laborales sin iniciar sesión</Link>
+          </div>
 
           <div className="login-help">
             <i className="bi bi-info-circle" aria-hidden="true"></i>

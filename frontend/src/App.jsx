@@ -14,6 +14,11 @@ import Contacto from "./pages/Contacto";
 import MapaTalento from "./pages/MapaTalento";
 import PlanillaInteligente from "./pages/PlanillaInteligente";
 import Calendar from "./pages/Calendar";
+import PublicLayout from "./layouts/PublicLayout";
+import Oportunidades from "./pages/Oportunidades";
+import DetalleOferta from "./pages/DetalleOferta";
+import FormularioPostulacion from "./pages/FormularioPostulacion";
+import OfertasAdmin from "./pages/OfertasAdmin";
 
 function PantallaCarga() {
   return (
@@ -36,7 +41,7 @@ function AppShell() {
   if (cargando) return <PantallaCarga />;
 
   return (
-    <BrowserRouter>
+    <>
       {error && (
         <div className="alert alert-danger alert-dismissible fade show rounded-0 mb-0 text-center position-fixed top-0 start-0 w-100 z-index-1050" style={{ zIndex: 9999 }}>
           <i className="bi bi-exclamation-triangle-fill me-2"></i>{error}
@@ -54,6 +59,7 @@ function AppShell() {
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/candidatos" element={<SoloConPermiso permiso="candidatos"><Candidatos /></SoloConPermiso>} />
+          <Route path="/ofertas" element={<SoloConPermiso permiso="ofertas"><OfertasAdmin /></SoloConPermiso>} />
           <Route path="/mapa-talento" element={<SoloConPermiso permiso="candidatos"><MapaTalento /></SoloConPermiso>} />
           <Route path="/planilla-inteligente" element={<SoloConPermiso permiso="candidatos"><PlanillaInteligente /></SoloConPermiso>} />
           <Route path="/calendario" element={<SoloConPermiso permiso="solicitudes"><Calendar /></SoloConPermiso>} />
@@ -74,19 +80,23 @@ function AppShell() {
           )} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </>
   );
 }
 
 function AppContent() {
   const { usuario, cargando } = useAuth();
   if (cargando) return <PantallaCarga />;
-  if (!usuario) return <Login />;
 
   return (
-    <DataProvider>
-      <AppShell />
-    </DataProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/oportunidades" element={<PublicLayout><Oportunidades /></PublicLayout>} />
+        <Route path="/oportunidades/:id" element={<PublicLayout><DetalleOferta /></PublicLayout>} />
+        <Route path="/postular/:id" element={<PublicLayout><FormularioPostulacion /></PublicLayout>} />
+        <Route path="*" element={usuario ? <DataProvider><AppShell /></DataProvider> : <Login />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
