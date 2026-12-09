@@ -20,9 +20,24 @@
   --bs-body-color: #193247;
   --bs-body-bg: #e9efec;
   --bs-border-color: #d8e1dc;
+  /* Tokens de diseño (Fase 4, alcance intranet/portal; el login no se modifica). */
+  --fuente-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --espacio-xs: .5rem;
+  --espacio-sm: .75rem;
+  --espacio-md: 1rem;
+  --espacio-lg: 1.5rem;
+  --espacio-xl: 2.25rem;
+  --radio-sm: .375rem;
+  --radio-md: .75rem;
+  --radio-lg: 1rem;
+  --sombra-sm: 0 .125rem .5rem rgba(11, 34, 57, .06);
+  --sombra-md: 0 .5rem 1.5rem rgba(11, 34, 57, .10);
+  --bs-border-radius: var(--radio-md);
+  --bs-border-radius-sm: var(--radio-sm);
+  --bs-border-radius-lg: var(--radio-lg);
 }
 
-* { font-family: "Inter", "Segoe UI", sans-serif; }
+* { font-family: var(--fuente-sans); }
 
 html { background: var(--gris-fondo); }
 
@@ -591,3 +606,25 @@ textarea.form-control { min-height: auto; line-height: 1.55; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Fase 4 (alcance intranet/portal; el login queda fuera de estos selectores):
+   contraste AA del texto secundario y de los botones primario/éxito, y radios/sombras por token. */
+.app-layout,
+.public-layout {
+  --bs-primary: #0c6f70;
+  --bs-primary-rgb: 12, 111, 112;
+  --bs-success: #0c6f70;
+  --bs-success-rgb: 12, 111, 112;
+}
+
+.app-layout .text-muted,
+.public-layout .text-muted { color: #50697e !important; }
+
+.app-layout .card,
+.public-layout .card {
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-sm);
+}
+
+.app-layout .btn,
+.public-layout .btn { border-radius: var(--radio-sm); }

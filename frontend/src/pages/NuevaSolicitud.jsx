@@ -27,6 +27,7 @@ function NuevaSolicitud() {
     unidad: "",
     ceco: "",
     fechaSolicitud: hoy,
+    fechaLimite: "",
     responsable: "",
     requiereReferencias: false,
     cvAdjunto: false,
@@ -110,6 +111,7 @@ function NuevaSolicitud() {
     if (!form.familiaCargo.trim()) nuevosErrores.familiaCargo = "La familia de cargo es obligatoria";
     if (!form.fechaSolicitud) nuevosErrores.fechaSolicitud = "La fecha es obligatoria";
     else if (form.fechaSolicitud < hoy) nuevosErrores.fechaSolicitud = "La fecha no puede ser anterior a hoy";
+    if (form.fechaLimite && form.fechaSolicitud && form.fechaLimite < form.fechaSolicitud) nuevosErrores.fechaLimite = "La fecha límite no puede ser anterior a la fecha de solicitud";
     if (!form.responsable.trim()) nuevosErrores.responsable = "El responsable es obligatorio";
     return nuevosErrores;
   };
@@ -337,6 +339,21 @@ function NuevaSolicitud() {
                   min={hoy}
                 />
                 {errores.fechaSolicitud && <div className="invalid-feedback">{errores.fechaSolicitud}</div>}
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label" htmlFor="nueva-fecha-limite">Fecha límite (opcional)</label>
+                <input
+                  id="nueva-fecha-limite"
+                  type="date"
+                  name="fechaLimite"
+                  className={`form-control ${errores.fechaLimite ? "is-invalid" : ""}`}
+                  value={form.fechaLimite}
+                  onChange={manejarCambio}
+                  min={form.fechaSolicitud || hoy}
+                />
+                {errores.fechaLimite && <div className="invalid-feedback">{errores.fechaLimite}</div>}
+                <div className="form-text">Se usa para marcar atrasos en el tablero y en el panel de jefatura.</div>
               </div>
 
               <div className="col-md-6">

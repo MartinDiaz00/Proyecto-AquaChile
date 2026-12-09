@@ -15,7 +15,7 @@ import {
 } from "../utils/excel";
 
 function Solicitudes() {
-  const { solicitudes, avanzarEstado, nombreCandidato, cargando } = useData();
+  const { solicitudes, avanzarEstado, revertirEstado, nombreCandidato, cargando } = useData();
   const { permisos } = useAuth();
   const { mostrarToast } = useToast();
   const navigate = useNavigate();
@@ -26,6 +26,35 @@ function Solicitudes() {
   const [filtroFecha, setFiltroFecha] = useState("");
   const [subiendoReporte, setSubiendoReporte] = useState(false);
   const [solicitudSeleccionada, setSolicitudSeleccionada] = useState(null);
+  const [cambioEstado, setCambioEstado] = useState(null);
+  const [motivoCambio, setMotivoCambio] = useState("");
+  const [procesandoCambio, setProcesandoCambio] = useState(false);
+
+  const abrirCambio = (solicitud, direccion) => {
+    setCambioEstado({ solicitud, direccion });
+    setMotivoCambio("");
+  };
+
+  const confirmarCambio = async (evento) => {
+    evento.preventDefault();
+    if (!motivoCambio.trim()) {
+      mostrarToast("Escribe el motivo del cambio de estado.", "error");
+      return;
+    }
+    setProcesandoCambio(true);
+    try {
+      const { solicitud, direccion } = cambioEstado;
+      if (direccion === "avanzar") await avanzarEstado(solicitud.id, motivoCambio);
+      else await revertirEstado(solicitud.id, motivoCambio);
+      mostrarToast(`Estado ${direccion === "avanzar" ? "avanzado" : "revertido"} correctamente.`, "success");
+      setCambioEstado(null);
+      setMotivoCambio("");
+    } catch (error) {
+      mostrarToast(error.message || "No se pudo cambiar el estado.", "error");
+    } finally {
+      setProcesandoCambio(false);
+    }
+  };
 
   const colorEstado = (estado) => {
     if (estado === "Pendiente") return "badge-estado--pendiente";
@@ -417,7 +446,17 @@ function Solicitudes() {
                 <td>#{s.id}</td>
                 <td>{nombreCandidato(s.candidatoId)}</td>
                 <td>{s.cargo}<span className="d-block small text-muted">{s.familiaCargo}</span></td>
-                <td>{s.fechaSolicitud}</td>
+                <td>
+                  {s.fechaSolicitud}
+                  {s.fechaLimite && (
+                    <span className="d-block small text-muted">
+                      Límite: {s.fechaLimite}
+                      {s.estado !== "Finalizada" && s.fechaLimite < new Date().toISOString().slice(0, 10) && (
+                        <span className="badge text-bg-danger ms-1">Atrasada</span>
+                      )}
+                    </span>
+                  )}
+                </td>
                 <td><span className={`badge badge-estado ${colorEstado(s.estado)}`}>{s.estado}</span></td>
                 <td>{s.responsable}</td>
                 <td>
@@ -430,12 +469,13 @@ function Solicitudes() {
                     <i className="bi bi-eye-fill me-1"></i>Ver
                   </button>
                   {s.estado !== "Finalizada" && permisos.avanzar && (
-                    <button
-                      type="button"
-                      className="solicitudes-accion solicitudes-accion--avanzar"
-                      onClick={() => avanzarEstado(s.id)}
-                    >
+                    <button type="button" className="solicitudes-accion solicitudes-accion--avanzar" onClick={() => abrirCambio(s, "avanzar")} aria-label={`Avanzar estado de la solicitud ${s.id}`}>
                       Avanzar →
+                    </button>
+                  )}
+                  {s.estado !== "Pendiente" && permisos.avanzar && (
+                    <button type="button" className="solicitudes-accion solicitudes-accion--ver" onClick={() => abrirCambio(s, "revertir")} aria-label={`Revertir estado de la solicitud ${s.id}`}>
+                      ← Revertir
                     </button>
                   )}
                   </div>
@@ -451,6 +491,36 @@ function Solicitudes() {
           </tbody>
         </table>
       </div>
+
+      {cambioEstado && (
+        <div className="modal d-block solicitudes-modal" role="presentation" onMouseDown={(evento) => { if (evento.target === evento.currentTarget) setCambioEstado(null); }}>
+          <div className="modal-dialog modal-dialog-centered" role="dialog" aria-modal="true" aria-labelledby="cambio-estado-titulo">
+            <form className="modal-content border-0 shadow" onSubmit={confirmarCambio}>
+              <div className="modal-header">
+                <h2 className="modal-title fs-5" id="cambio-estado-titulo">
+                  {cambioEstado.direccion === "avanzar" ? "Avanzar estado" : "Revertir estado"} · Solicitud #{cambioEstado.solicitud.id}
+                </h2>
+                <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setCambioEstado(null)}></button>
+              </div>
+              <div className="modal-body">
+                <p className="mb-3">
+                  Estado actual: <strong>{cambioEstado.solicitud.estado}</strong>
+                  {cambioEstado.direccion === "avanzar" ? " → siguiente estado" : " → estado anterior"}
+                </p>
+                <label htmlFor="motivo-cambio" className="form-label">Motivo del cambio *</label>
+                <textarea id="motivo-cambio" className="form-control" rows="3" required value={motivoCambio} onChange={(evento) => setMotivoCambio(evento.target.value)} placeholder="Explica brevemente por qué cambias el estado; quedará en el historial."></textarea>
+                <p className="form-text mb-0">El cambio y su registro en el historial se guardan juntos. El historial no se puede editar ni borrar.</p>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setCambioEstado(null)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" disabled={procesandoCambio || !motivoCambio.trim()}>
+                  {procesandoCambio ? "Guardando..." : "Confirmar cambio"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {solicitudSeleccionada && (
         <div

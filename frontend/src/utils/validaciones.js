@@ -6,6 +6,48 @@ export const FAMILIAS_CARGO = [
   "Jefatura",
 ];
 
+// Espejo de backend/utils/validaciones.js: mantener ambas copias en sintonía.
+export function digitoVerificadorRut(cuerpo) {
+  let suma = 0;
+  let factor = 2;
+  for (let i = String(cuerpo).length - 1; i >= 0; i -= 1) {
+    suma += Number(String(cuerpo)[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const resto = 11 - (suma % 11);
+  if (resto === 11) return "0";
+  if (resto === 10) return "K";
+  return String(resto);
+}
+
+export function normalizarRut(valor) {
+  if (valor === null || valor === undefined) return null;
+  const limpio = String(valor).replace(/[\s.]/g, "").toUpperCase();
+  const coincidencia = limpio.match(/^(\d{7,8})-?([\dK])$/);
+  if (!coincidencia) return null;
+  const [, cuerpo, verificador] = coincidencia;
+  if (digitoVerificadorRut(cuerpo) !== verificador) return null;
+  return `${cuerpo}-${verificador}`;
+}
+
+export function esRutValido(valor) {
+  return normalizarRut(valor) !== null;
+}
+
+export function normalizarTelefonoChile(valor) {
+  if (valor === null || valor === undefined) return null;
+  const limpio = String(valor).replace(/[\s()-]/g, "");
+  if (/^\+569\d{8}$/.test(limpio)) return limpio;
+  if (/^\+562\d{8}$/.test(limpio)) return limpio;
+  if (/^\+56\d{8}$/.test(limpio)) return limpio;
+  if (/^9\d{8}$/.test(limpio)) return `+56${limpio}`;
+  return null;
+}
+
+export function esTelefonoChileValido(valor) {
+  return normalizarTelefonoChile(valor) !== null;
+}
+
 export function validarFormularioCandidato(form) {
   const errores = {};
   if (!form.nombre.trim()) errores.nombre = "El nombre es obligatorio";
@@ -13,6 +55,12 @@ export function validarFormularioCandidato(form) {
     errores.correo = "El correo es obligatorio";
   } else if (!/\S+@\S+\.\S+/.test(form.correo)) {
     errores.correo = "El correo no tiene un formato válido";
+  }
+  if (form.rut && !esRutValido(form.rut)) {
+    errores.rut = "El RUT no tiene un formato válido (ej: 12345678-5)";
+  }
+  if (form.telefono && !esTelefonoChileValido(form.telefono)) {
+    errores.telefono = "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)";
   }
   if (!form.cargoPostulado.trim()) errores.cargoPostulado = "El cargo es obligatorio";
   if (!form.familiaCargo) errores.familiaCargo = "Selecciona una familia de cargo";

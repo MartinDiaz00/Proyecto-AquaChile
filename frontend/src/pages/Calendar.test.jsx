@@ -167,6 +167,29 @@ describe("Calendar", () => {
     expect(screen.queryByText("[object Object]: Ana Soto")).toBeNull();
   });
 
+  it("muestra el enlace de Meet y los invitados guardados de una cita", async () => {
+    apiFetch.mockResolvedValue(respuesta({
+      eventos: [{
+        id: "evento-meet",
+        resumen: "Entrevista: Ana Soto",
+        descripcion: "Con videollamada",
+        inicio: "2030-01-02T15:00:00.000Z",
+        fin: "2030-01-02T16:00:00.000Z",
+        candidatoId: "8",
+        tipo: "Entrevista",
+        meetLink: "https://meet.google.com/abc-defg-hij",
+        htmlLink: "https://calendar.google.com/evento-meet",
+        invitados: ["ana@example.com"],
+      }],
+    }));
+
+    render(<Calendar />);
+
+    const enlaceMeet = await screen.findByRole("link", { name: "Unirse a la reunión de Meet" });
+    expect(enlaceMeet.getAttribute("href")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(screen.getByText(/Invitados: ana@example\.com/)).toBeTruthy();
+  });
+
   it("confirma antes de cancelar una cita y la elimina de la agenda", async () => {
     apiFetch.mockImplementation(async (_path, options = {}) => {
       if (options.method === "DELETE") return respuesta({ mensaje: "Cita cancelada." });

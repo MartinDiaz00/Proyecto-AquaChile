@@ -75,7 +75,9 @@ export default function FormularioPostulacion() {
         <i className="bi bi-check2-circle" aria-hidden="true"></i>
         <h1>¡Postulación enviada correctamente!</h1>
         <p>Registramos tu postulación a <strong>{oferta.cargo}</strong>. Tu CV quedó almacenado de forma privada y vinculado a esta oferta para revisión del equipo de reclutamiento.</p>
+        {exito.codigo && <p><strong>Código de postulación:</strong> {exito.codigo}</p>}
         {exito.id && <p><strong>Número de postulación:</strong> {exito.id}</p>}
+        <p>Te enviaremos una confirmación al correo registrado.</p>
         <Link to="/oportunidades" className="btn btn-primary">Ver otras oportunidades</Link>
       </section>
     );

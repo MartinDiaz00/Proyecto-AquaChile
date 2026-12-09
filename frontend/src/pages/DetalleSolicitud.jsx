@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { TextoSano } from "../components/TextoSano";
 import PageHeader from "../components/PageHeader";
 import StatusBadge from "../components/StatusBadge";
+import { apiFetch } from "../services/api";
 
 function DetalleSolicitud() {
   const { id } = useParams();
@@ -27,10 +28,24 @@ function DetalleSolicitud() {
   const [guardadoOk, setGuardadoOk] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [formSincronizadoPara, setFormSincronizadoPara] = useState(null);
+  const [historial, setHistorial] = useState([]);
+  const [errorHistorial, setErrorHistorial] = useState("");
 
   useEffect(() => {
     cargarEvaluacion(id);
   }, [id, cargarEvaluacion]);
+
+  useEffect(() => {
+    let vigente = true;
+    apiFetch(`/solicitudes/${id}/historial`)
+      .then(async (respuesta) => {
+        const data = await respuesta.safeJson();
+        if (!respuesta.ok) throw new Error(data.error || "No se pudo cargar el historial.");
+        if (vigente) setHistorial(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => { if (vigente) setErrorHistorial(error.message); });
+    return () => { vigente = false; };
+  }, [id, solicitud?.estado]);
 
   // La evaluación se carga de forma asíncrona: hay que rellenar el formulario
   // cuando llegue, o se mostraría vacío aunque la solicitud ya esté evaluada.
@@ -121,7 +136,15 @@ function DetalleSolicitud() {
 
               <dl className="row mb-0">
                 <dt className="col-5 text-muted">Candidato</dt>
-                <dd className="col-7"><TextoSano valor={candidato?.nombre} /></dd>
+                <dd className="col-7">
+                  {candidato ? (
+                    <Link to={`/candidatos/${candidato.id}`} title="Ver expediente 360 del candidato">
+                      <TextoSano valor={candidato.nombre} />
+                    </Link>
+                  ) : (
+                    <TextoSano valor={candidato?.nombre} />
+                  )}
+                </dd>
 
                 <dt className="col-5 text-muted">Correo</dt>
                 <dd className="col-7">{candidato?.correo || "—"}</dd>
@@ -165,6 +188,24 @@ function DetalleSolicitud() {
                 <dt className="col-5 text-muted">Aspectos a indagar</dt>
                 <dd className="col-7"><TextoSano valor={solicitud.aspectosIndagar} /></dd>
               </dl>
+
+              <hr />
+              <h6 className="mb-3"><i className="bi bi-clock-history me-2"></i>Historial de estados</h6>
+              {errorHistorial && <div className="alert alert-warning py-2">{errorHistorial}</div>}
+              {historial.length === 0 ? (
+                <p className="small text-muted mb-0">Aún no hay cambios de estado registrados.</p>
+              ) : (
+                <ol className="list-unstyled small mb-0">
+                  {historial.map((cambio) => (
+                    <li key={cambio.id} className="border-start border-3 ps-3 pb-3" style={{ borderColor: "var(--turquesa)" }}>
+                      <strong>{cambio.estado_anterior || "Inicio"} → {cambio.estado_nuevo}</strong>
+                      <span className={`badge ms-2 ${cambio.tipo === "reversion" ? "text-bg-warning" : "text-bg-info"}`}>{cambio.tipo}</span>
+                      <div className="text-muted">{new Date(cambio.creado_en).toLocaleString("es-CL")} · {cambio.usuario_nombre || "Usuario del sistema"}</div>
+                      {cambio.motivo && <div>Motivo: {cambio.motivo}</div>}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           </div>
         </div>

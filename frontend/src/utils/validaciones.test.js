@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   FAMILIAS_CARGO,
+  digitoVerificadorRut,
+  esRutValido,
+  esTelefonoChileValido,
   filtrarCandidatos,
   filtrarSolicitudes,
+  normalizarRut,
+  normalizarTelefonoChile,
   validarFormularioCandidato,
   validarFormularioEvaluacion,
   validarFormularioSolicitud,
@@ -115,5 +120,42 @@ describe("validación de evaluación", () => {
       fechaEvaluacion: "2026-10-28",
       resultado: "Recomendado",
     })).toEqual({});
+  });
+});
+
+describe("RUT chileno y teléfono +56", () => {
+  it("calcula el dígito verificador y normaliza formatos aceptados", () => {
+    expect(digitoVerificadorRut("11111111")).toBe("1");
+    expect(digitoVerificadorRut("12345678")).toBe("5");
+    expect(digitoVerificadorRut("6000000")).toBe("K");
+    expect(normalizarRut("12.345.678-5")).toBe("12345678-5");
+    expect(normalizarRut("6.000.000-k")).toBe("6000000-K");
+    expect(normalizarRut("12345678-9")).toBeNull();
+    expect(esRutValido("11111111-1")).toBe(true);
+    expect(esRutValido("11111111-2")).toBe(false);
+  });
+
+  it("normaliza teléfonos móviles y fijos con +56", () => {
+    expect(normalizarTelefonoChile("+56 9 1234 5678")).toBe("+56912345678");
+    expect(normalizarTelefonoChile("9 1234 5678")).toBe("+56912345678");
+    expect(normalizarTelefonoChile("+56 2 1234 5678")).toBe("+56212345678");
+    expect(normalizarTelefonoChile("12345678")).toBeNull();
+    expect(esTelefonoChileValido("+56 9 8765 4321")).toBe(true);
+    expect(esTelefonoChileValido("teléfono")).toBe(false);
+  });
+
+  it("el formulario de candidato rechaza RUT y teléfono inválidos si vienen informados", () => {
+    const base = {
+      nombre: "Candidato ficticio",
+      correo: "candidato@example.com",
+      cargoPostulado: "Analista",
+      familiaCargo: FAMILIAS_CARGO[0],
+    };
+    expect(validarFormularioCandidato({ ...base, rut: "12345678-9", telefono: "123" })).toEqual({
+      rut: "El RUT no tiene un formato válido (ej: 12345678-5)",
+      telefono: "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)",
+    });
+    expect(validarFormularioCandidato({ ...base, rut: "11.111.111-1", telefono: "+56 9 1111 1111" })).toEqual({});
+    expect(validarFormularioCandidato({ ...base, rut: "", telefono: "" })).toEqual({});
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData } from "../context/DataContext";
 import { apiFetch } from "../services/api";
 import PageHeader from "../components/PageHeader";
@@ -42,6 +42,52 @@ function MapaTalento() {
   const [mapa, setMapa] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
+  const [historial, setHistorial] = useState([]);
+  const [analisisId, setAnalisisId] = useState(null);
+  const [cargandoHistorial, setCargandoHistorial] = useState(true);
+
+  const cargarHistorial = async () => {
+    setCargandoHistorial(true);
+    try {
+      const response = await apiFetch("/mapa-talento");
+      const data = await response.safeJson();
+      if (!response.ok || !Array.isArray(data)) return;
+      setHistorial(data);
+      if (data[0]) {
+        const detalle = await apiFetch(`/mapa-talento/${data[0].id}`);
+        const guardado = await detalle.safeJson();
+        if (detalle.ok && guardado.resultado) {
+          setMapa(guardado.resultado);
+          setAnalisisId(guardado.id);
+        }
+      }
+    } catch {
+      // El mapa puede generarse igualmente aunque el historial no esté disponible.
+    } finally {
+      setCargandoHistorial(false);
+    }
+  };
+
+  useEffect(() => { cargarHistorial(); }, []);
+
+  const guardarAnalisis = async (resultado) => {
+    const response = await apiFetch("/mapa-talento", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        parametros: {
+          criterios: ["habilidades", "educación", "área del cargo", "experiencia explícita"],
+          modo: "local o IA según configuración del servidor",
+        },
+        resultado,
+      }),
+    });
+    const guardado = await response.safeJson();
+    if (response.ok && guardado.id) {
+      setAnalisisId(guardado.id);
+      await cargarHistorial();
+    }
+  };
 
   const generarMapa = async () => {
     setCargando(true);
@@ -51,8 +97,26 @@ function MapaTalento() {
       const data = await response.safeJson();
       if (!response.ok) throw new Error(data.error || data.mensaje || "No se pudo generar el mapa.");
       setMapa(data);
+      await guardarAnalisis(data);
     } catch (err) {
       setError(err.message || "No se pudo generar el mapa de talento.");
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const verAnalisis = async (id) => {
+    if (!id) return;
+    setCargando(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/mapa-talento/${id}`);
+      const data = await response.safeJson();
+      if (!response.ok || !data.resultado) throw new Error(data.error || "No se pudo cargar el análisis guardado.");
+      setMapa(data.resultado);
+      setAnalisisId(data.id);
+    } catch (err) {
+      setError(err.message || "No se pudo cargar el análisis guardado.");
     } finally {
       setCargando(false);
     }
@@ -84,7 +148,27 @@ function MapaTalento() {
         <strong>Mapa descriptivo, no evaluativo.</strong> Agrupación local e inmediata según
         habilidades, educación, área de cargo y experiencia escrita en los perfiles.
         No puntúa ni recomienda candidatos y no depende de Ollama.
+        <br /><strong>Revisión humana obligatoria:</strong> un agrupamiento puede reflejar sesgos de los datos o del modelo. No se usa para descartar personas.
       </div>
+
+      <section className="card mb-3" aria-labelledby="titulo-historial-mapa">
+        <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <h2 className="h6 mb-1" id="titulo-historial-mapa"><i className="bi bi-clock-history me-2"></i>Análisis guardados</h2>
+            <p className="small text-muted mb-0">El último análisis se recupera al volver a esta vista o cambiar de pestaña.</p>
+          </div>
+          <div className="d-flex flex-wrap gap-2">
+            <label className="visually-hidden" htmlFor="historial-mapa">Seleccionar análisis guardado</label>
+            <select id="historial-mapa" className="form-select form-select-sm" style={{ minWidth: "280px" }} value={analisisId || ""} onChange={(evento) => verAnalisis(evento.target.value)} disabled={cargandoHistorial || historial.length === 0}>
+              <option value="">{cargandoHistorial ? "Cargando historial..." : historial.length ? "Selecciona un análisis" : "Sin análisis guardados"}</option>
+              {historial.map((analisis) => (
+                <option key={analisis.id} value={analisis.id}>#{analisis.id} · {new Date(analisis.creado_en).toLocaleString("es-CL")} · {analisis.grupos} grupos</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {analisisId && <div className="card-footer small text-muted">Mostrando el análisis guardado #{analisisId}. Puedes consultar versiones anteriores en el selector.</div>}
+      </section>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
@@ -151,7 +235,7 @@ function MapaTalento() {
                           {candidatosGrupo.length} {candidatosGrupo.length === 1 ? "perfil" : "perfiles"}
                         </span>
                         <p className="mapa-talento-cluster__criterio">
-                          <strong>Criterio IA:</strong> {grupo.descripcion}
+                          <strong>Criterio de agrupación:</strong> {grupo.descripcion}
                         </p>
                       </header>
 

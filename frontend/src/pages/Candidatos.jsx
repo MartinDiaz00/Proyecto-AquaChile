@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -10,6 +11,7 @@ import {
   crearLibroProfesional,
   excelProfesionalABuffer,
 } from "../utils/excel";
+import { esRutValido, esTelefonoChileValido } from "../utils/validaciones";
 
 function obtenerIniciales(nombre = "") {
   return nombre.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join("").toUpperCase() || "?";
@@ -42,6 +44,7 @@ function Candidatos() {
     nombre: "",
     correo: "",
     telefono: "",
+    rut: "",
     cargoPostulado: "",
     familiaCargo: "",
     perfilProfesional: "",
@@ -79,6 +82,12 @@ function Candidatos() {
       nuevosErrores.correo = "El correo es obligatorio";
     } else if (!/\S+@\S+\.\S+/.test(form.correo)) {
       nuevosErrores.correo = "El correo no tiene un formato válido";
+    }
+    if (form.rut && !esRutValido(form.rut)) {
+      nuevosErrores.rut = "El RUT no tiene un formato válido (ej: 12345678-5)";
+    }
+    if (form.telefono && !esTelefonoChileValido(form.telefono)) {
+      nuevosErrores.telefono = "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)";
     }
     if (!form.cargoPostulado.trim()) nuevosErrores.cargoPostulado = "El cargo es obligatorio";
     if (!form.familiaCargo) nuevosErrores.familiaCargo = "Selecciona una familia de cargo";
@@ -120,6 +129,7 @@ function Candidatos() {
       nombre: candidato.nombre,
       correo: candidato.correo,
       telefono: candidato.telefono || "",
+      rut: candidato.rut || "",
       cargoPostulado: candidato.cargoPostulado || "",
       familiaCargo: candidato.familiaCargo || "",
       perfilProfesional: candidato.perfilProfesional || "",
@@ -477,11 +487,25 @@ function Candidatos() {
                 <input
                   type="text"
                   name="telefono"
-                  className="form-control"
+                  className={`form-control ${errores.telefono ? "is-invalid" : ""}`}
                   placeholder="+56 9 1234 5678"
                   value={form.telefono}
                   onChange={manejarCambio}
                 />
+                {errores.telefono && <div className="invalid-feedback">{errores.telefono}</div>}
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">RUT (opcional)</label>
+                <input
+                  type="text"
+                  name="rut"
+                  className={`form-control ${errores.rut ? "is-invalid" : ""}`}
+                  placeholder="Ej: 12345678-5"
+                  value={form.rut}
+                  onChange={manejarCambio}
+                />
+                {errores.rut && <div className="invalid-feedback">{errores.rut}</div>}
               </div>
 
               <div className="col-md-6">
@@ -668,7 +692,15 @@ function Candidatos() {
                 <div className="acciones-card">
                   {permisos.candidatos && (
                     <>
-                      <button
+                      <Link
+                      className="btn-accion-sm btn-editar-sm"
+                      to={`/candidatos/${c.id}`}
+                      title="Ver expediente 360"
+                      aria-label={`Ver expediente de ${c.nombre}`}
+                    >
+                      <i className="bi bi-person-vcard-fill"></i>
+                    </Link>
+                    <button
                         className="btn-accion-sm btn-editar-sm"
                         onClick={() => empezarEdicion(c)}
                         title="Editar candidato"

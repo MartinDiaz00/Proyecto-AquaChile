@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { apiFetch } from "../services/api";
+import { ESTADOS_SOLICITUD, estadoAnterior, estadoSiguiente } from "../domain/estados";
 
 const DataContext = createContext();
 export function useData() {
@@ -21,6 +22,7 @@ const candidatoDesdeApi = (c) => ({
   nombre: c.nombre,
   correo: c.correo,
   telefono: c.telefono,
+  rut: c.rut || "",
   cargoPostulado: c.cargo_postulado,
   familiaCargo: c.familia_cargo,
   perfilProfesional: c.perfil_profesional || "",
@@ -34,6 +36,8 @@ const solicitudDesdeApi = (s) => ({
   cargo: s.cargo,
   familiaCargo: s.familia_cargo,
   fechaSolicitud: soloFecha(s.fecha_solicitud),
+  fechaLimite: soloFecha(s.fecha_limite),
+  evaluadorId: s.evaluador_id || null,
   estado: s.estado,
   responsable: s.responsable,
   observaciones: s.observaciones,
@@ -64,7 +68,7 @@ export function DataProvider({ children }) {
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
-  const flujoEstados = ["Pendiente", "En proceso", "Finalizada"];
+  const flujoEstados = ESTADOS_SOLICITUD;
 
   useEffect(() => {
     const token = localStorage.getItem("tokenSGP") || sessionStorage.getItem("tokenSGP");
@@ -124,6 +128,7 @@ export function DataProvider({ children }) {
           nombre: form.nombre,
           correo: form.correo,
           telefono: form.telefono,
+          rut: form.rut || null,
           cargo_postulado: form.cargoPostulado,
           familia_cargo: form.familiaCargo,
           perfil_profesional: form.perfilProfesional,
@@ -158,6 +163,7 @@ export function DataProvider({ children }) {
           nombre: String(form.nombre || "").trim(),
           correo: String(form.correo || "").trim(),
           telefono: form.telefono ? String(form.telefono).trim() : null,
+          rut: String(form.rut || "").trim() || null,
           cargo_postulado: String(form.cargoPostulado || "").trim(),
           familia_cargo: String(form.familiaCargo || "").trim(),
           perfil_profesional: String(form.perfilProfesional || "").trim(),
@@ -212,6 +218,8 @@ export function DataProvider({ children }) {
           cargo: form.cargo,
           familia_cargo: form.familiaCargo,
           fecha_solicitud: form.fechaSolicitud,
+          fecha_limite: form.fechaLimite || null,
+          evaluador_id: form.evaluadorId || null,
           responsable: form.responsable,
           origen_candidato: form.origenCandidato,
           unidad: form.unidad,
@@ -236,29 +244,39 @@ export function DataProvider({ children }) {
     }
   };
 
-  const avanzarEstado = async (id) => {
-    const actual = solicitudes.find((s) => s.id === id);
-    if (!actual) return;
-    const indiceActual = flujoEstados.indexOf(actual.estado);
-    const siguiente = flujoEstados[indiceActual + 1];
-    if (!siguiente) return;
-
+  const cambiarEstado = async (id, estadoNuevo, motivo = "") => {
     setGuardando(true);
     try {
       const resultado = await apiFetch(`/solicitudes/${id}/estado`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ estado: siguiente }),
+        body: JSON.stringify({ estado_nuevo: estadoNuevo, motivo: String(motivo || "").trim() }),
       });
+      const data = await resultado.safeJson();
       if (!resultado.ok) {
-        const errorData = await resultado.safeJson();
-        throw new Error(errorData.error || errorData.mensaje || "No se pudo actualizar el estado.");
+        throw new Error(data.error || data.mensaje || "No se pudo actualizar el estado.");
       }
-      const actualizada = solicitudDesdeApi(await resultado.safeJson());
+      const actualizada = solicitudDesdeApi(data);
       setSolicitudes((prev) => prev.map((s) => (s.id === id ? actualizada : s)));
+      return actualizada;
     } finally {
       setGuardando(false);
     }
+  };
+
+  const avanzarEstado = async (id, motivo = "") => {
+    const actual = solicitudes.find((s) => s.id === id);
+    const siguiente = actual && estadoSiguiente(flujoEstados, actual.estado);
+    if (!siguiente) throw new Error("La solicitud ya está en el último estado.");
+    return cambiarEstado(id, siguiente, motivo);
+  };
+
+  const revertirEstado = async (id, motivo) => {
+    if (!String(motivo || "").trim()) throw new Error("El motivo es obligatorio para revertir el estado.");
+    const actual = solicitudes.find((s) => s.id === id);
+    const anterior = actual && estadoAnterior(flujoEstados, actual.estado);
+    if (!anterior) throw new Error("La solicitud ya está en el primer estado.");
+    return cambiarEstado(id, anterior, motivo);
   };
 
   const obtenerSolicitud = (id) => solicitudes.find((s) => s.id === Number(id));
@@ -324,6 +342,8 @@ export function DataProvider({ children }) {
         eliminarCandidato,
         agregarSolicitud,
         avanzarEstado,
+        revertirEstado,
+        cambiarEstado,
         obtenerSolicitud,
         obtenerEvaluacion,
         cargarEvaluacion,

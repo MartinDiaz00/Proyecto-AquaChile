@@ -38,6 +38,7 @@ function Navbar() {
         { to: "/candidatos", label: "Candidatos", icon: "bi-people-fill", mostrar: permisos.candidatos },
         { to: "/ofertas", label: "Ofertas", icon: "bi-briefcase-fill", mostrar: permisos.ofertas },
         { to: "/solicitudes", label: "Solicitudes", icon: "bi-clipboard2-check-fill", mostrar: permisos.solicitudes },
+        { to: "/tablero", label: "Tablero", icon: "bi-kanban-fill", mostrar: permisos.solicitudes },
         { to: "/calendario", label: "Agenda", icon: "bi-calendar2-week-fill", mostrar: permisos.solicitudes },
       ],
     },
@@ -52,6 +53,7 @@ function Navbar() {
     {
       titulo: "Administración",
       enlaces: [
+        { to: "/jefatura", label: "Panel jefatura", icon: "bi-graph-up-arrow", mostrar: permisos.jefatura },
         { to: "/usuarios", label: "Usuarios", icon: "bi-person-gear", mostrar: permisos.usuarios },
       ],
     },

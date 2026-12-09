@@ -14,11 +14,14 @@ import Contacto from "./pages/Contacto";
 import MapaTalento from "./pages/MapaTalento";
 import PlanillaInteligente from "./pages/PlanillaInteligente";
 import Calendar from "./pages/Calendar";
+import Kanban from "./pages/Kanban";
+import Jefatura from "./pages/Jefatura";
 import PublicLayout from "./layouts/PublicLayout";
 import Oportunidades from "./pages/Oportunidades";
 import DetalleOferta from "./pages/DetalleOferta";
 import FormularioPostulacion from "./pages/FormularioPostulacion";
 import OfertasAdmin from "./pages/OfertasAdmin";
+import Expediente from "./pages/Expediente";
 
 function PantallaCarga() {
   return (
@@ -59,11 +62,14 @@ function AppShell() {
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/candidatos" element={<SoloConPermiso permiso="candidatos"><Candidatos /></SoloConPermiso>} />
+          <Route path="/candidatos/:id" element={<SoloConPermiso permiso="expediente"><Expediente /></SoloConPermiso>} />
           <Route path="/ofertas" element={<SoloConPermiso permiso="ofertas"><OfertasAdmin /></SoloConPermiso>} />
           <Route path="/mapa-talento" element={<SoloConPermiso permiso="candidatos"><MapaTalento /></SoloConPermiso>} />
           <Route path="/planilla-inteligente" element={<SoloConPermiso permiso="candidatos"><PlanillaInteligente /></SoloConPermiso>} />
           <Route path="/calendario" element={<SoloConPermiso permiso="solicitudes"><Calendar /></SoloConPermiso>} />
           <Route path="/solicitudes" element={<Solicitudes />} />
+          <Route path="/tablero" element={<SoloConPermiso permiso="solicitudes"><Kanban /></SoloConPermiso>} />
+          <Route path="/jefatura" element={<SoloConPermiso permiso="jefatura"><Jefatura /></SoloConPermiso>} />
           <Route path="/nueva-solicitud" element={<SoloConPermiso permiso="crearSolicitud"><NuevaSolicitud /></SoloConPermiso>} />
           <Route path="/solicitudes/:id" element={<DetalleSolicitud />} />
           <Route path="/usuarios" element={<SoloConPermiso permiso="usuarios"><Usuarios /></SoloConPermiso>} />

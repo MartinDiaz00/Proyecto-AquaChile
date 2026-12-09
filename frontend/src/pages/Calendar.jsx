@@ -28,6 +28,8 @@ function formularioPredeterminado(candidatoId = "") {
     duracionMinutos: "60",
     ubicacion: "",
     observaciones: "",
+    conMeet: false,
+    invitados: "",
   };
 }
 
@@ -111,7 +113,8 @@ function Calendar() {
   }, []);
 
   const manejarCambio = (evento) => {
-    setForm((actual) => ({ ...actual, [evento.target.name]: evento.target.value }));
+    const { name, type, value, checked } = evento.target;
+    setForm((actual) => ({ ...actual, [name]: type === "checkbox" ? checked : value }));
   };
 
   const guardarCita = async (evento) => {
@@ -132,6 +135,8 @@ function Calendar() {
           duracion_minutos: Number(form.duracionMinutos),
           ubicacion: form.ubicacion,
           observaciones: form.observaciones,
+          con_meet: Boolean(form.conMeet),
+          invitados_prueba: String(form.invitados || "").split(/[,;]/).map((c) => c.trim()).filter(Boolean),
         }),
       });
       const datos = await respuesta.safeJson();
@@ -163,6 +168,8 @@ function Calendar() {
       duracionMinutos: String(obtenerDuracionMinutos(evento)),
       ubicacion: evento.ubicacion || "",
       observaciones: obtenerObservaciones(evento),
+      conMeet: Boolean(evento.meetLink),
+      invitados: (evento.invitados || []).join(", "),
     });
   };
 
@@ -213,8 +220,9 @@ function Calendar() {
       />
 
       <div className="alert alert-info" role="note">
-        Se usa el calendario autorizado en el backend. Las citas se crean sin enviar invitaciones
-        por correo; compártelas desde Google Calendar si corresponde.
+        Se usa el calendario autorizado en el backend. Si marcas Meet y agregas invitados de prueba,
+        Google generará el enlace y enviará las invitaciones. El enlace y la reserva quedan guardados
+        en la aplicación web.
       </div>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
@@ -317,6 +325,31 @@ function Calendar() {
                     />
                   </div>
 
+                  <div className="mt-3">
+                    <div className="form-check">
+                      <input
+                        id="calendar-meet"
+                        type="checkbox"
+                        name="conMeet"
+                        className="form-check-input"
+                        checked={Boolean(form.conMeet)}
+                        onChange={manejarCambio}
+                      />
+                      <label className="form-check-label" htmlFor="calendar-meet">Crear videollamada con Google Meet</label>
+                    </div>
+                    <label className="form-label mt-3" htmlFor="calendar-invitados">Invitados de prueba (opcional)</label>
+                    <input
+                      id="calendar-invitados"
+                      type="text"
+                      name="invitados"
+                      className="form-control"
+                      value={form.invitados}
+                      onChange={manejarCambio}
+                      placeholder="persona@example.com, evaluador@example.com"
+                    />
+                    <div className="form-text">Correos separados por coma, máximo 5. Usa solo cuentas de prueba.</div>
+                  </div>
+
                   <div className="d-flex flex-wrap gap-2 mt-3">
                     <button type="submit" className="btn btn-success" disabled={guardando}>
                       <i className={`bi ${guardando ? "bi-arrow-repeat" : eventoEditando ? "bi-save2" : "bi-calendar-plus"} me-2`}></i>
@@ -357,6 +390,20 @@ function Calendar() {
                       </p>
                       {candidato && <p className="small mb-1">Candidato: {candidato.nombre}</p>}
                       {evento.ubicacion && <p className="small mb-1"><i className="bi bi-geo-alt me-2"></i>{evento.ubicacion}</p>}
+                      {evento.meetLink && (
+                        <p className="small mb-1">
+                          <i className="bi bi-camera-video me-2"></i>
+                          <a href={evento.meetLink} target="_blank" rel="noreferrer">Unirse a la reunión de Meet</a>
+                        </p>
+                      )}
+                      {(evento.invitados || []).length > 0 && (
+                        <p className="small mb-1"><i className="bi bi-people me-2"></i>Invitados: {evento.invitados.join(", ")}</p>
+                      )}
+                      {evento.htmlLink && (
+                        <p className="small mb-1">
+                          <a href={evento.htmlLink} target="_blank" rel="noreferrer">Abrir en Google Calendar</a>
+                        </p>
+                      )}
                       {evento.descripcion && <p className="small text-muted mb-0">{evento.descripcion}</p>}
                       {puedeCrear && (
                         <div className="calendar-cita__acciones">
