@@ -5,11 +5,12 @@ const { esFechaValida, sanearTexto } = require("../utils/texto");
 
 const ROLES_EDICION = ["Administrador académico", "Analista de Reclutamiento"];
 const MODALIDADES = ["presencial", "hibrida", "remota"];
+const ESTADOS_OFERTA = ["borrador", "publicada", "despublicada", "cerrada"];
 const MAX_SUELDO = 999999999999.99;
 const COLUMNAS_OFERTA = `
   id, cargo, categoria, ubicacion, modalidad, fecha_publicacion, cupos,
   descripcion, funciones, requisitos, beneficios, sueldo_min, sueldo_max,
-  publicada, creado_en, actualizado_en
+  publicada, estado, creado_en, actualizado_en
 `;
 const CAMPOS_TEXTO = [
   { nombre: "cargo", etiqueta: "el cargo", maximo: 150 },
@@ -116,6 +117,20 @@ function prepararOferta(body) {
   }
   datos.publicada = body.publicada ?? false;
 
+  if (body.estado !== undefined && body.estado !== null && body.estado !== "") {
+    if (typeof body.estado !== "string") {
+      return { datos: null, error: "El estado de la oferta debe ser borrador, publicada, despublicada o cerrada." };
+    }
+    const estado = body.estado.trim().toLowerCase();
+    if (!ESTADOS_OFERTA.includes(estado)) {
+      return { datos: null, error: "El estado de la oferta debe ser borrador, publicada, despublicada o cerrada." };
+    }
+    datos.estado = estado;
+    datos.publicada = estado === "publicada";
+  } else {
+    datos.estado = datos.publicada ? "publicada" : "borrador";
+  }
+
   return { datos, error: null };
 }
 
@@ -134,6 +149,7 @@ function valoresOferta(datos) {
     datos.sueldo_min,
     datos.sueldo_max,
     datos.publicada,
+    datos.estado,
   ];
 }
 
@@ -233,8 +249,8 @@ function crearRouterOfertas(dependencias = {}) {
       const resultado = await db.query(
         `INSERT INTO ofertas (
            cargo, categoria, ubicacion, modalidad, fecha_publicacion, cupos,
-           descripcion, funciones, requisitos, beneficios, sueldo_min, sueldo_max, publicada
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           descripcion, funciones, requisitos, beneficios, sueldo_min, sueldo_max, publicada, estado
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          RETURNING ${COLUMNAS_OFERTA}`,
         valoresOferta(datos)
       );
@@ -268,8 +284,8 @@ function crearRouterOfertas(dependencias = {}) {
            cargo = $1, categoria = $2, ubicacion = $3, modalidad = $4,
            fecha_publicacion = $5, cupos = $6, descripcion = $7, funciones = $8,
            requisitos = $9, beneficios = $10, sueldo_min = $11, sueldo_max = $12,
-           publicada = $13, actualizado_en = NOW()
-         WHERE id = $14 RETURNING ${COLUMNAS_OFERTA}`,
+           publicada = $13, estado = $14, actualizado_en = NOW()
+         WHERE id = $15 RETURNING ${COLUMNAS_OFERTA}`,
         [...valoresOferta(datos), id]
       );
       if (!resultado.rows[0]) return res.status(404).json({ error: "Oferta no encontrada." });
@@ -282,15 +298,29 @@ function crearRouterOfertas(dependencias = {}) {
   router.patch("/:id/publicacion", ...proteger, async (req, res) => {
     const id = idEnteroValido(req.params.id);
     if (!id) return res.status(400).json({ error: "ID de oferta inválido." });
-    if (!req.body || typeof req.body.publicada !== "boolean") {
-      return res.status(400).json({ error: "El campo publicada debe ser verdadero o falso." });
+    const estadoCrudo = req.body?.estado;
+    const tieneEstado = estadoCrudo !== undefined && estadoCrudo !== null && estadoCrudo !== "";
+    if (tieneEstado) {
+      if (typeof estadoCrudo !== "string" || !ESTADOS_OFERTA.includes(estadoCrudo.trim().toLowerCase())) {
+        return res.status(400).json({ error: "El estado debe ser borrador, publicada, despublicada o cerrada." });
+      }
+    } else if (!req.body || typeof req.body.publicada !== "boolean") {
+      return res.status(400).json({ error: "Envía publicada (booleano) o un estado válido." });
     }
     try {
-      const resultado = await db.query(
-        `UPDATE ofertas SET publicada = $1, actualizado_en = NOW()
-         WHERE id = $2 RETURNING ${COLUMNAS_OFERTA}`,
-        [req.body.publicada, id]
-      );
+      const resultado = tieneEstado
+        ? await db.query(
+            `UPDATE ofertas SET estado = $1::varchar, publicada = ($1::varchar = 'publicada'), actualizado_en = NOW()
+             WHERE id = $2 RETURNING ${COLUMNAS_OFERTA}`,
+            [estadoCrudo.trim().toLowerCase(), id]
+          )
+        : await db.query(
+            `UPDATE ofertas SET publicada = $1,
+               estado = CASE WHEN $1 THEN 'publicada' ELSE 'despublicada' END,
+               actualizado_en = NOW()
+             WHERE id = $2 RETURNING ${COLUMNAS_OFERTA}`,
+            [req.body.publicada, id]
+          );
       if (!resultado.rows[0]) return res.status(404).json({ error: "Oferta no encontrada." });
       return res.json(resultado.rows[0]);
     } catch (error) {
@@ -306,4 +336,5 @@ module.exports = router;
 module.exports.crearRouterOfertas = crearRouterOfertas;
 module.exports.prepararOferta = prepararOferta;
 module.exports.MODALIDADES = MODALIDADES;
+module.exports.ESTADOS_OFERTA = ESTADOS_OFERTA;
 module.exports.ROLES_EDICION = ROLES_EDICION;

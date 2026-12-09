@@ -68,6 +68,13 @@ test("prepararOferta normaliza datos válidos y acepta sueldos nulos", () => {
   assert.equal(borrador.error, null);
   assert.equal(borrador.datos.publicada, false);
   assert.equal(borrador.datos.beneficios, "");
+
+  const cerrada = prepararOferta({ ...ofertaValida(), estado: "Cerrada" });
+  assert.equal(cerrada.error, null);
+  assert.equal(cerrada.datos.estado, "cerrada");
+  assert.equal(cerrada.datos.publicada, false);
+  assert.equal(prepararOferta({ ...ofertaValida(), estado: "publicada" }).datos.publicada, true);
+  assert.match(prepararOferta({ ...ofertaValida(), estado: "archivada" }).error, /estado/i);
 });
 
 test("prepararOferta rechaza modalidad, cupos, fechas, sueldos y publicación inválidos", () => {
@@ -166,7 +173,8 @@ test("POST crea una oferta real mediante INSERT parametrizado", async (t) => {
   assert.deepEqual(await response.json(), { id: 21, cargo: "Buzo profesional", publicada: true });
   assert.match(consultas[0].sql, /INSERT INTO ofertas/);
   assert.match(consultas[0].sql, /\$13/);
-  assert.equal(consultas[0].parametros.length, 13);
+  assert.equal(consultas[0].parametros.length, 14);
+  assert.equal(consultas[0].parametros[13], "publicada");
   assert.equal(consultas[0].parametros[3], "presencial");
 });
 
@@ -216,9 +224,10 @@ test("PUT reemplaza una oferta y devuelve 404 cuando no existe", async (t) => {
   assert.equal(response.status, 404);
   assert.match(consultas[0].sql, /UPDATE ofertas SET/);
   assert.match(consultas[0].sql, /actualizado_en = NOW\(\)/);
-  assert.equal(consultas[0].parametros.length, 14);
+  assert.equal(consultas[0].parametros.length, 15);
   assert.equal(consultas[0].parametros[0], "Cargo actualizado");
-  assert.equal(consultas[0].parametros[13], 99);
+  assert.equal(consultas[0].parametros[13], "publicada");
+  assert.equal(consultas[0].parametros[14], 99);
 });
 
 test("PATCH publica o despublica y el detalle administrativo valida IDs", async (t) => {
@@ -250,4 +259,31 @@ test("PATCH publica o despublica y el detalle administrativo valida IDs", async 
   const detalleInvalido = await fetch(`${servidor.baseUrl}/abc`);
   assert.equal(detalleInvalido.status, 400);
   assert.equal(consultas.length, 1);
+});
+
+test("PATCH acepta el ciclo completo de estado y rechaza estados inválidos", async (t) => {
+  const consultas = [];
+  const pool = {
+    async query(sql, parametros) {
+      consultas.push({ sql, parametros });
+      return { rows: [{ id: parametros[1], estado: parametros[0], publicada: parametros[0] === "publicada" }] };
+    },
+  };
+  const servidor = await iniciarServidor(t, pool);
+  const invalida = await fetch(`${servidor.baseUrl}/7/publicacion`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ estado: "archivada" }),
+  });
+  assert.equal(invalida.status, 400);
+  assert.equal(consultas.length, 0);
+
+  const cerrada = await fetch(`${servidor.baseUrl}/7/publicacion`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ estado: "cerrada" }),
+  });
+  assert.equal(cerrada.status, 200);
+  assert.deepEqual(await cerrada.json(), { id: 7, estado: "cerrada", publicada: false });
+  assert.match(consultas[0].sql, /publicada = \(\$1::varchar = 'publicada'\)/);
 });

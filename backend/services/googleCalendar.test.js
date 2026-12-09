@@ -50,6 +50,10 @@ test("crea citas en el calendario configurado sin enviar invitaciones", async (t
                     summary: opciones.requestBody.summary,
                     start: opciones.requestBody.start,
                     end: opciones.requestBody.end,
+                    status: "confirmed",
+                    htmlLink: "https://calendar.google.com/evento-1",
+                    hangoutLink: opciones.requestBody.conferenceData ? "https://meet.google.com/abc-defg-hij" : undefined,
+                    attendees: opciones.requestBody.attendees || [],
                   },
                 };
               },
@@ -109,8 +113,27 @@ test("crea citas en el calendario configurado sin enviar invitaciones", async (t
   assert.equal(opcionesInsertar.calendarId, "primary");
   assert.equal(opcionesInsertar.sendUpdates, "none");
   assert.equal(opcionesInsertar.requestBody.attendees, undefined);
+  assert.equal(opcionesInsertar.conferenceDataVersion, undefined);
   assert.equal(opcionesInsertar.requestBody.extendedProperties.private.candidatoId, "12");
   assert.equal(opcionesInsertar.requestBody.start.timeZone, "America/Santiago");
+
+  const eventoMeet = await crearEvento({
+    resumen: "Entrevista: Ana",
+    descripcion: "Con Meet",
+    ubicacion: "",
+    inicio: "2030-01-04T15:00:00.000Z",
+    duracionMinutos: 30,
+    candidatoId: 12,
+    tipo: "Entrevista",
+    conMeet: true,
+    invitados: ["Ana@Example.com", "ana@example.com", "evaluador@example.com"],
+  });
+  assert.equal(eventoMeet.meetLink, "https://meet.google.com/abc-defg-hij");
+  assert.deepEqual(eventoMeet.invitados, ["ana@example.com", "evaluador@example.com"]);
+  assert.equal(opcionesInsertar.conferenceDataVersion, 1);
+  assert.equal(opcionesInsertar.sendUpdates, "all");
+  assert.equal(opcionesInsertar.requestBody.conferenceData.createRequest.conferenceSolutionKey.type, "hangoutsMeet");
+  assert.ok(opcionesInsertar.requestBody.conferenceData.createRequest.requestId.startsWith("aq-"));
 
   const citaActualizada = await actualizarEvento({
     eventoId: "evento-1",

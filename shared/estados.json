@@ -1,0 +1,10 @@
+{
+  "solicitud": {
+    "estados": ["Pendiente", "En proceso", "Finalizada"],
+    "permitirSaltoAvance": false
+  },
+  "postulacion": {
+    "estados": ["Recibida", "En revisión", "Evaluando", "Descartada", "Contratada"],
+    "permitirSaltoAvance": true
+  }
+}

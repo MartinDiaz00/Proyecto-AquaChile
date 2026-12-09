@@ -7,6 +7,8 @@ const {
   analizarPerfilesParaPlanilla,
   analizarCv,
   generarPreguntasEntrevista,
+  sugerirAspectosIndagar,
+  extraerCvLocal,
 } = require("./llm.jsx");
 
 const perfiles = [
@@ -420,4 +422,52 @@ test("analiza un CV y conserva solo citas encontradas en el texto fuente", async
     texto: "Excel avanzado",
     evidencias: ["Excel avanzado"],
   });
+});
+
+test("fallback local: extrae campos literales del CV sin IA", () => {
+  const resultado = extraerCvLocal(
+    "Tecnico en acuicultura con experiencia en buceo comercial. Manejo de Excel avanzado y capacidad de trabajo en equipo. Disponibilidad inmediata para turnos rotativos."
+  );
+  assert.match(resultado.educacion.texto, /Tecnico en acuicultura/);
+  assert.match(resultado.habilidades.texto, /Manejo de Excel/);
+  assert.ok(resultado.educacion.evidencias.length > 0);
+  assert.ok(resultado.perfilProfesional.texto.length > 0);
+});
+
+test("fallback local: si Ollama no responde, analizarCv usa la extracci�n determinista", async (t) => {
+  t.mock.method(global, "fetch", async () => { throw new Error("Ollama ca�do"); });
+  const resultado = await analizarCv("Tecnico industrial con experiencia en mantencion de bombas. Manejo de Excel avanzado.");
+  assert.match(resultado.educacion.evidencias.join(" "), /Tecnico industrial/);
+  assert.match(resultado.habilidades.texto, /Manejo de Excel/);
+});
+
+test("fallback local: con IA_FALLBACK_LOCAL=false se propaga el error de Ollama", async (t) => {
+  const previo = process.env.IA_FALLBACK_LOCAL;
+  process.env.IA_FALLBACK_LOCAL = "false";
+  t.after(() => {
+    if (previo === undefined) delete process.env.IA_FALLBACK_LOCAL;
+    else process.env.IA_FALLBACK_LOCAL = previo;
+  });
+  t.mock.method(global, "fetch", async () => { throw new Error("Ollama ca�do"); });
+  await assert.rejects(
+    () => analizarCv("Tecnico industrial con experiencia en mantencion."),
+    /Ollama ca�do/,
+  );
+  await assert.rejects(
+    () => sugerirAspectosIndagar("Buzo", "Operaciones"),
+    /Ollama ca�do/,
+  );
+});
+
+test("fallback local: aspectos y gu�a de entrevista deterministas si Ollama no responde", async (t) => {
+  t.mock.method(global, "fetch", async () => { throw new Error("Ollama ca�do"); });
+
+  const aspectos = await sugerirAspectosIndagar("Buzo profesional", "Operaciones");
+  assert.match(aspectos, /Buzo profesional/);
+  assert.match(aspectos, /revisi.n humana/);
+
+  const guia = await generarPreguntasEntrevista("Buzo profesional", "Operaciones", "", "", "");
+  assert.equal(guia[0].tema, "Experiencia relacionada");
+  assert.match(guia[0].preguntas[0], /Buzo profesional/);
+  assert.ok(guia.length >= 3);
 });

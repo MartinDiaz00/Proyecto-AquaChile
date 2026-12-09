@@ -1,6 +1,7 @@
 const { google } = require("googleapis");
+const { randomUUID } = require("node:crypto");
 
-const CALENDAR_FIELDS = "id,summary,description,location,start,end,extendedProperties";
+const CALENDAR_FIELDS = "id,summary,description,location,start,end,status,htmlLink,hangoutLink,conferenceData,attendees,extendedProperties";
 
 class GoogleCalendarError extends Error {
   constructor(message, status = 502) {
@@ -63,6 +64,7 @@ function crearDatosTiempo(inicio, duracionMinutos) {
 }
 
 function mapearEvento(evento, valoresPredeterminados = {}) {
+  const entradaVideo = (evento.conferenceData?.entryPoints || []).find((punto) => punto.entryPointType === "video");
   return {
     id: evento.id || valoresPredeterminados.id || "",
     resumen: evento.summary || valoresPredeterminados.resumen || "Cita",
@@ -70,10 +72,30 @@ function mapearEvento(evento, valoresPredeterminados = {}) {
     ubicacion: evento.location || "",
     inicio: evento.start?.dateTime || evento.start?.date || "",
     fin: evento.end?.dateTime || evento.end?.date || "",
+    estado: evento.status || valoresPredeterminados.estado || "confirmada",
+    meetLink: evento.hangoutLink || entradaVideo?.uri || valoresPredeterminados.meetLink || "",
+    htmlLink: evento.htmlLink || valoresPredeterminados.htmlLink || "",
+    invitados: (evento.attendees || []).map((asistente) => asistente.email).filter(Boolean),
     candidatoId: evento.extendedProperties?.private?.candidatoId
       || valoresPredeterminados.candidatoId
       || "",
     tipo: evento.extendedProperties?.private?.tipo || valoresPredeterminados.tipo || "",
+  };
+}
+
+function prepararVideollamada({ conMeet = false, invitados = [] } = {}) {
+  const correos = [...new Set((invitados || []).map((c) => String(c || "").trim().toLowerCase()).filter(Boolean))];
+  const cambios = {};
+  if (correos.length) cambios.attendees = correos.map((email) => ({ email }));
+  if (conMeet) {
+    cambios.conferenceData = {
+      createRequest: { requestId: `aq-${randomUUID()}`, conferenceSolutionKey: { type: "hangoutsMeet" } },
+    };
+  }
+  return {
+    ...cambios,
+    sendUpdates: correos.length ? "all" : "none",
+    conferenceDataVersion: conMeet ? 1 : undefined,
   };
 }
 
@@ -98,17 +120,21 @@ async function listarEventos() {
   }
 }
 
-async function crearEvento({ resumen, descripcion, ubicacion, inicio, duracionMinutos, candidatoId, tipo }) {
+async function crearEvento({ resumen, descripcion, ubicacion, inicio, duracionMinutos, candidatoId, tipo, conMeet = false, invitados = [] }) {
   const calendario = crearCalendario();
+  const videollamada = prepararVideollamada({ conMeet, invitados });
   try {
     const respuesta = await calendario.events.insert({
       calendarId: obtenerCalendarId(),
-      sendUpdates: "none",
+      sendUpdates: videollamada.sendUpdates,
+      ...(videollamada.conferenceDataVersion ? { conferenceDataVersion: videollamada.conferenceDataVersion } : {}),
       requestBody: {
         summary: resumen,
         description: descripcion,
         location: ubicacion || undefined,
         ...crearDatosTiempo(inicio, duracionMinutos),
+        ...(videollamada.attendees ? { attendees: videollamada.attendees } : {}),
+        ...(videollamada.conferenceData ? { conferenceData: videollamada.conferenceData } : {}),
         extendedProperties: {
           private: {
             aplicacion: "sgp-aquachile",
@@ -156,19 +182,25 @@ async function actualizarEvento({
   duracionMinutos,
   candidatoId,
   tipo,
+  conMeet = false,
+  invitados = [],
 }) {
   const calendario = crearCalendario();
   await obtenerEventoDeLaAplicacion(calendario, eventoId);
+  const videollamada = prepararVideollamada({ conMeet, invitados });
   try {
     const respuesta = await calendario.events.patch({
       calendarId: obtenerCalendarId(),
       eventId: eventoId,
-      sendUpdates: "none",
+      sendUpdates: videollamada.sendUpdates,
+      ...(videollamada.conferenceDataVersion ? { conferenceDataVersion: videollamada.conferenceDataVersion } : {}),
       requestBody: {
         summary: resumen,
         description: descripcion,
         location: ubicacion || "",
         ...crearDatosTiempo(inicio, duracionMinutos),
+        ...(videollamada.attendees ? { attendees: videollamada.attendees } : {}),
+        ...(videollamada.conferenceData ? { conferenceData: videollamada.conferenceData } : {}),
         extendedProperties: {
           private: {
             aplicacion: "sgp-aquachile",
@@ -211,4 +243,5 @@ module.exports = {
   crearEvento,
   actualizarEvento,
   eliminarEvento,
+  prepararVideollamada,
 };

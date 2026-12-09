@@ -1,0 +1,75 @@
+✔ crea el resumen de la cita con el tipo de texto y el nombre del candidato (164.0815ms)
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+✔ responde 401 cuando falta el token (109.8635ms)
+✔ responde 401 cuando el token es incorrecto (14.4108ms)
+✔ responde 400 cuando el correo no es válido (6.2307ms)
+✔ responde 200 cuando el correo ya existe (18.6319ms)
+✔ responde 201 y usa parámetros para insertar un candidato válido (7.9826ms)
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+✔ prepararOferta normaliza datos válidos y acepta sueldos nulos (4.3313ms)
+✔ prepararOferta rechaza modalidad, cupos, fechas, sueldos y publicación inválidos (1.0401ms)
+✔ GET público aplica publicada, búsqueda y categoría con parámetros SQL (85.7108ms)
+✔ el detalle público no expone ofertas ausentes o no publicadas y valida el ID (57.1616ms)
+✔ los endpoints administrativos exigen autenticación y los dos roles de gestión (9.9268ms)
+✔ POST crea una oferta real mediante INSERT parametrizado (22.1327ms)
+✔ POST devuelve 400 sin consultar la base si faltan datos y 409 ante un conflicto único (13.5001ms)
+✔ PUT reemplaza una oferta y devuelve 404 cuando no existe (6.8838ms)
+✔ PATCH publica o despublica y el detalle administrativo valida IDs (11.0978ms)
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+✔ valida las firmas reales PDF, DOC OLE y DOCX ZIP (1.1596ms)
+✔ POST público crea la postulación, sube a cvs y guarda todos los metadatos (70.9459ms)
+✔ POST rechaza correo y contenido falso antes de abrir transacciones (22.647ms)
+✔ multer rechaza archivos sobre 10 MB con respuesta 413 en español (72.5285ms)
+✔ una oferta inexistente o no publicada devuelve 404 y revierte sin subir CV (8.4455ms)
+✔ un fallo de Drive revierte la postulación y no deja registro incompleto (6.63ms)
+Error creando postulación y guardando su CV: Error: Fallo simulado de PostgreSQL
+    at C:\Users\ignac\Desktop\FINAL\Proyecto-AquaChile-main\backend\routes\postulaciones.test.js:248:53
+    at Object.query (C:\Users\ignac\Desktop\FINAL\Proyecto-AquaChile-main\backend\routes\postulaciones.test.js:23:12)
+    at C:\Users\ignac\Desktop\FINAL\Proyecto-AquaChile-main\backend\routes\postulaciones.js:232:40
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+✔ si falla la base después de subir, revierte y elimina el archivo huérfano (6.6245ms)
+✔ una postulación duplicada devuelve 409 antes de llamar a Drive (5.9478ms)
+✔ GET protegidos hacen JOIN con oferta e incluyen cargo y categoría (10.3202ms)
+✔ GET CV privado descarga bytes con Content-Type y nombre de adjunto (11.1132ms)
+✔ PATCH valida estados, actualiza y devuelve 404 si la postulación no existe (21.6785ms)
+✔ el limitador básico por IP responde 429 sin tocar PostgreSQL (7.9155ms)
+(node:18852) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ genera un CV Word con encabezado y secciones sin omitir los datos ingresados (153.9541ms)
+✔ omite secciones vacías en lugar de incluir texto de relleno (30.9474ms)
+(node:11176) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ extrae texto seleccionable de un PDF (92.2098ms)
+✔ extrae texto de un archivo DOCX (91.2351ms)
+✔ rechaza archivos DOC antiguos con una indicación de conversión (0.804ms)
+✔ rechaza archivos PDF cuyo contenido no corresponde al formato declarado (0.2249ms)
+✔ crea citas en el calendario configurado sin enviar invitaciones (19.0237ms)
+✔ agrupa los perfiles con datos y separa los que no tienen información profesional (55.0597ms)
+✔ limita el texto de cada perfil para no agotar el contexto del mapa (0.9928ms)
+✔ rechaza grupos si la IA omite o duplica perfiles (1.3364ms)
+✔ devuelve posibles duplicados y normaliza el orden de cada par (1.4003ms)
+✔ rechaza referencias a candidatos desconocidos en los duplicados (0.6461ms)
+✔ descarta alertas basadas solo en similitud profesional (0.6154ms)
+✔ genera una guía estructurada de entrevista sin datos identificatorios (2.2833ms)
+✔ detecta el mismo teléfono aunque Ollama no devuelva el par (0.6318ms)
+✔ detecta el mismo nombre completo aunque el cargo sea diferente (0.7011ms)
+✔ busca perfiles por criterios laborales sin enviar datos identificatorios (1.1569ms)
+✔ rechaza perfiles sugeridos fuera de la lista proporcionada (0.7181ms)
+✔ genera sugerencias con citas verificables y limita los cargos a la lista disponible (1.1744ms)
+✔ serializa consultas para no ejecutar inferencias concurrentes en Ollama (30.7237ms)
+✔ analiza un CV y conserva solo citas encontradas en el texto fuente (1.4993ms)
+✔ agrupa por área profesional y separa perfiles sin datos sin llamar a Ollama (26.1101ms)
+✔ clasifica mantenimiento, logística y personas usando el cargo y las habilidades (29.3128ms)
+✔ usa habilidades reales del grupo y no depende del largo de los antecedentes (3.8635ms)
+✔ extrae habilidades y experiencia literales y limita cargos a la lista registrada (2.6084ms)
+✔ no inventa sugerencias ni oculta perfiles incompletos (0.2475ms)
+✔ detecta duplicados solo por nombre, correo o teléfono y no por similitud profesional (5.7277ms)
+✔ envía mensajes con el remitente y destinatario configurados en el backend (8.8829ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2076.1636

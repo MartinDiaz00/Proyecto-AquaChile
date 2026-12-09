@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { sanearTexto, excedeLargo, mensajeExcedeLargo, esFechaValida } = require("../utils/texto");
+const { cambiarEstadoConHistorial } = require("../services/historialEstados");
 
 router.use(authenticateToken);
 
@@ -44,7 +45,7 @@ router.post("/", requireRole("Administrador académico", "Profesional Evaluador"
   }
 
   try {
-    const solicitud = await pool.query("SELECT id FROM solicitudes WHERE id = $1", [solicitudId]);
+    const solicitud = await pool.query("SELECT id, estado FROM solicitudes WHERE id = $1", [solicitudId]);
     if (!solicitud.rows[0]) {
       return res.status(400).json({ error: "La solicitud seleccionada no existe." });
     }
@@ -60,7 +61,25 @@ router.post("/", requireRole("Administrador académico", "Profesional Evaluador"
        RETURNING *`,
       [solicitudId, fecha_evaluacion, resultado, observacionesLimpias || ""]
     );
-    await pool.query("UPDATE solicitudes SET estado = 'Finalizada' WHERE id = $1", [solicitudId]);
+    if (solicitud.rows[0].estado !== "Finalizada") {
+      try {
+        const flujo = ["Pendiente", "En proceso", "Finalizada"];
+        const desde = flujo.indexOf(solicitud.rows[0].estado);
+        const pasos = desde >= 0 ? flujo.slice(desde + 1) : ["Finalizada"];
+        for (const estadoNuevo of pasos) {
+          await cambiarEstadoConHistorial({
+            db: pool,
+            entidadTipo: "solicitud",
+            entidadId: solicitudId,
+            estadoNuevo,
+            motivo: `Evaluación registrada: ${resultado}`,
+            usuarioId: req.user?.id || null,
+          });
+        }
+      } catch (errorEstado) {
+        console.error("No se pudo registrar el cierre con historial:", errorEstado.message);
+      }
+    }
     res.status(201).json(upsert.rows[0]);
   } catch (error) {
     console.error("Error guardando evaluación:", error);

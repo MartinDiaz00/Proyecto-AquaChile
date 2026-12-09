@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { sanearTexto, excedeLargo, mensajeExcedeLargo, esCorreoValido } = require("../utils/texto");
+const { dominioInstitucional, puedeCrearCuentaInterna } = require("../utils/correoInstitucional");
 
 const router = express.Router();
 const ROLES = [
@@ -120,6 +121,9 @@ router.post("/usuarios", authenticateToken, requireRole("Administrador académic
     }
     if (!esCorreoValido(email)) {
       return res.status(400).json({ mensaje: "Ingresa un nombre y correo válidos." });
+    }
+    if (!puedeCrearCuentaInterna(email)) {
+      return res.status(400).json({ mensaje: `El correo interno debe pertenecer a @${dominioInstitucional()}.` });
     }
     if (password.length < 10) {
       return res.status(400).json({ mensaje: "La contraseña debe tener al menos 10 caracteres." });

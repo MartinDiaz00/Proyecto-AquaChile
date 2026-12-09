@@ -1,6 +1,7 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const pool = require("../db");
+const { dominioInstitucional, puedeCrearCuentaInterna } = require("../utils/correoInstitucional");
 
 async function main() {
   const nombre = String(process.env.ADMIN_NAME || "Administrador").trim();
@@ -9,6 +10,9 @@ async function main() {
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("Define ADMIN_EMAIL con un correo válido en backend/.env.");
+  }
+  if (!puedeCrearCuentaInterna(email)) {
+    throw new Error(`ADMIN_EMAIL debe pertenecer a @${dominioInstitucional()} o coincidir con DEMO_EMAIL.`);
   }
   if (password.length < 12) {
     throw new Error("ADMIN_PASSWORD debe tener al menos 12 caracteres.");

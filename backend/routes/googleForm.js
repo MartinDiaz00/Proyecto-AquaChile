@@ -7,6 +7,7 @@ const {
   mensajeExcedeLargo,
   esCorreoValido,
 } = require("../utils/texto");
+const { esTelefonoChileValido } = require("../utils/validaciones");
 
 const FAMILIAS_CARGO = new Set([
   "Profesional A",
@@ -89,6 +90,9 @@ function validarCandidato(body) {
   valores.correo = valores.correo.toLowerCase();
   if (!esCorreoValido(valores.correo)) {
     return { error: "El correo no tiene un formato válido." };
+  }
+  if (valores.telefono && !esTelefonoChileValido(valores.telefono)) {
+    return { error: "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)." };
   }
   if (!FAMILIAS_CARGO.has(valores.familia_cargo)) {
     return { error: "La familia de cargo no es válida." };
