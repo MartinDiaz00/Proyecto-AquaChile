@@ -1,6 +1,6 @@
-# SGP Psicolaboral — MVP AquaChile
+# SGP Psicolaboral — Aplicación web AquaChile
 
-Aplicación Full Stack para gestionar candidatos, solicitudes y evaluaciones psicolaborales.
+Aplicación web Full Stack para gestionar candidatos, solicitudes y evaluaciones psicolaborales.
 
 ## Tecnologías
 - Frontend: React + Vite + Bootstrap.
@@ -174,6 +174,27 @@ Envía al Ollama configurado los campos profesionales, sin las columnas de nombr
 contacto. Revisa que los textos libres de los perfiles no incluyan datos personales.
 Presenta coincidencias para revisión y no determina aptitud ni recomienda contratar
 o descartar a una persona.
+
+## Pruebas y cobertura
+
+Las pruebas no llaman servicios reales: Resend, Google Calendar/Drive y el
+proveedor de IA se simulan. Ambas capas exigen al menos 85 % de líneas.
+
+```powershell
+cd backend
+npm.cmd test                  # pruebas de rutas
+npm.cmd run test:all          # todas las pruebas del backend
+npm.cmd run test:coverage     # cobertura con umbral de 85 % de líneas (falla si no se alcanza)
+npm.cmd run test:coverage:report
+
+cd ..\frontend
+npm.cmd test
+npm.cmd run test:coverage     # vitest con umbral de 85 % de líneas configurado en vite.config.js
+npm.cmd run build
+```
+
+Los reportes quedan en `backend/coverage/` y `frontend/coverage/`. El detalle
+de resultados y comandos reproducibles está en `docs/INFORME_PRUEBAS.md`.
 
 ## Guardar CV y reportes en Google Drive
 
