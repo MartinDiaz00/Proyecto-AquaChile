@@ -26,9 +26,14 @@ const app = express();
 const esProduccion = process.env.NODE_ENV === "production";
 app.set("trust proxy", esProduccion || process.env.TRUST_PROXY === "true" ? 1 : false);
 
-const origenesPermitidos = String(
-  process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173"
-).split(",").map((origen) => origen.trim().replace(/\/$/, "")).filter(Boolean);
+// El frontend desplegado en Render siempre está permitido, además de lo que
+// configure CORS_ORIGINS (evita que un valor local en el entorno bloquee producción).
+const origenesPermitidos = [...new Set([
+  ...String(
+    process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173"
+  ).split(",").map((origen) => origen.trim().replace(/\/$/, "")).filter(Boolean),
+  "https://aqua-chile-front.onrender.com",
+])];
 
 app.use(cors({
   origin(origen, callback) {
