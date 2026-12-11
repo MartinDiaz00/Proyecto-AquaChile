@@ -94,7 +94,9 @@ function formularioValido(opciones = {}) {
 
 function handlerFlujoExitoso(sql, parametros) {
   if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
-  if (sql.includes("FROM ofertas")) return { rows: [{ id: parametros[0], cargo: "Buzo profesional" }] };
+  if (sql.includes("FROM ofertas")) return { rows: [{ id: parametros[0], cargo: "Buzo profesional", categoria: "Operaciones" }] };
+  if (sql.includes("SELECT id FROM candidatos")) return { rows: [{ id: 28 }] };
+  if (sql.includes("INSERT INTO candidatos")) return { rows: [{ id: 28 }] };
   if (sql.includes("INSERT INTO postulaciones")) return { rows: [{ id: 42 }] };
   if (sql.includes("UPDATE postulaciones")) {
     return {
@@ -152,14 +154,17 @@ test("POST público crea la postulación, sube a cvs y guarda todos los metadato
   assert.ok(datosSubida.contenido.equals(PDF_VALIDO));
   assert.deepEqual(fake.consultas.map(({ sql }) => sql), [
     "BEGIN",
-    "SELECT id, cargo FROM ofertas WHERE id = $1 AND publicada = TRUE",
-    `INSERT INTO postulaciones (oferta_id, nombre, correo, telefono)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-    fake.consultas[3].sql,
+    "SELECT id, cargo, categoria FROM ofertas WHERE id = $1 AND publicada = TRUE",
+    fake.consultas[2].sql,
+    `INSERT INTO postulaciones (oferta_id, nombre, correo, telefono, candidato_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    fake.consultas[4].sql,
     "COMMIT",
   ]);
+  assert.match(fake.consultas[2].sql, /SELECT id FROM candidatos/);
   const insercion = fake.consultas.find(({ sql }) => sql.includes("INSERT INTO postulaciones"));
-  assert.deepEqual(insercion.parametros, [7, "Camila Soto", "camila@example.com", "+56 9 1234 5678"]);
+  assert.deepEqual(insercion.parametros, [7, "Camila Soto", "camila@example.com", "+56 9 1234 5678", 28]);
+  assert.equal(cuerpo.candidato_id, 28);
   const actualizacion = fake.consultas.find(({ sql }) => sql.includes("UPDATE postulaciones"));
   assert.equal(actualizacion.parametros[0], "drive-123");
   assert.equal(actualizacion.parametros[2], "https://drive.example/cv");
@@ -500,4 +505,44 @@ test("PATCH candidato vincula y desvincula la postulacion con un candidato", asy
   const desvinculado = await patch("/42/candidato", { candidato_id: null });
   assert.equal(desvinculado.status, 200);
   assert.equal((await desvinculado.json()).candidato_id, null);
+});
+
+test("postulacion con datos profesionales crea el candidato vinculado en la misma transaccion", async (t) => {
+  let insercionCandidato = null;
+  const fake = crearPool(async (sql, parametros) => {
+    if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
+    if (sql.includes("FROM ofertas")) return { rows: [{ id: parametros[0], cargo: "Buzo profesional", categoria: "Operaciones" }] };
+    if (sql.includes("SELECT id FROM candidatos")) return { rows: [] };
+    if (sql.includes("INSERT INTO candidatos")) {
+      insercionCandidato = parametros;
+      return { rows: [{ id: 31 }] };
+    }
+    if (sql.includes("INSERT INTO postulaciones")) return { rows: [{ id: 42 }] };
+    if (sql.includes("UPDATE postulaciones")) {
+      return { rows: [{ id: 42, oferta_id: 7, nombre: "Camila Soto", correo: "camila@example.com", telefono: "+56 9 1234 5678", candidato_id: 31, estado: "Recibida" }] };
+    }
+    throw new Error(`Consulta inesperada: ${sql}`);
+  });
+  const servidor = await iniciarServidor(t, fake.pool, {
+    subirArchivo: async (datos) => ({ id: "drive-1", name: datos.nombre, webUrl: "https://drive.example/cv" }),
+  });
+
+  const form = new FormData();
+  form.append("nombre", "Camila Soto");
+  form.append("correo", "camila@example.com");
+  form.append("telefono", "+56 9 1234 5678");
+  form.append("rut", "11.111.111-1");
+  form.append("perfil_profesional", "Buzo comercial con experiencia en centros de cultivo.");
+  form.append("educacion", "Tecnico en acuicultura.");
+  form.append("habilidades", "Buceo comercial, seguridad operacional.");
+  form.append("cv", new Blob([PDF_VALIDO], { type: MIME_CV.MIME_PDF }), "cv.pdf");
+
+  const response = await fetch(`${servidor.baseUrl}/oferta/7`, { method: "POST", body: form });
+  assert.equal(response.status, 201);
+  const cuerpo = await response.json();
+  assert.equal(cuerpo.candidato_id, 31);
+  assert.ok(insercionCandidato);
+  assert.equal(insercionCandidato[3], "11111111-1");
+  assert.match(insercionCandidato[6], /Buzo comercial/);
+  assert.equal(insercionCandidato[5], "Operaciones");
 });

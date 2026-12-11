@@ -19,10 +19,21 @@ Cuerpo JSON esperado (claves exactas):
   "nombre": "Nombre y apellido",
   "correo": "persona@example.com",
   "telefono": "+56 9 1234 5678",
+  "rut": "12345678-5",
   "cargo_postulado": "Buzo profesional",
-  "familia_cargo": "Operario Calificado"
+  "familia_cargo": "Operario Calificado",
+  "perfil_profesional": "Resumen de experiencia y funciones realizadas…",
+  "educacion": "Estudios y certificaciones…",
+  "habilidades": "Habilidades principales…"
 }
 ```
+
+Para que el candidato llegue **completo** (así aparece sin tener que editarlo
+a mano), agrega al formulario de Google tres preguntas de respuesta larga con
+estos títulos exactos: **«Perfil profesional»**, **«Educación y
+certificaciones»** y **«Habilidades»**, además de las de nombre, correo,
+teléfono, cargo y familia. El RUT es opcional. El script las reconoce por el
+título de cada pregunta y las envía con el mismo formato de arriba.
 
 - `familia_cargo` debe ser uno de: Profesional A, Profesional B,
   Operario Calificado, Supervisor B, Jefatura.
@@ -56,8 +67,12 @@ function onFormSubmit(e) {
     nombre: buscar("nombre"),
     correo: buscar("correo", "email", "e-mail"),
     telefono: buscar("teléfono", "telefono", "celular", "fono"),
+    rut: buscar("rut"),
     cargo_postulado: buscar("cargo"),
     familia_cargo: buscar("familia"),
+    perfil_profesional: buscar("perfil"),
+    educacion: buscar("educación", "educacion", "estudios"),
+    habilidades: buscar("habilidades"),
   };
 
   UrlFetchApp.fetch("https://aqua-chile.onrender.com/api/google-form/candidatos", {

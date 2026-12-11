@@ -27,8 +27,12 @@ before(async () => {
             nombre: parametros[0],
             correo: parametros[1],
             telefono: parametros[2],
-            cargo_postulado: parametros[3],
-            familia_cargo: parametros[4],
+            rut: parametros[3],
+            cargo_postulado: parametros[4],
+            familia_cargo: parametros[5],
+            perfil_profesional: parametros[6],
+            educacion: parametros[7],
+            habilidades: parametros[8],
           }],
         };
       }
@@ -157,8 +161,12 @@ test("responde 201 y usa parámetros para insertar un candidato válido", async 
     "Candidato de prueba",
     "prueba@example.com",
     null,
+    null,
     "Analista",
     "Profesional A",
+    "",
+    "",
+    "",
   ]);
 });
 
@@ -170,12 +178,23 @@ test("acepta telefono chileno sin + y avisa al equipo del candidato nuevo", asyn
       nombre: "Candidato Formulario",
       correo: "formulario@example.com",
       telefono: "56987654321",
+      rut: "11.111.111-1",
       cargo_postulado: "Buzo profesional",
       familia_cargo: "Operario Calificado",
+      perfil_profesional: "Buzo con experiencia en centros de cultivo.",
+      educacion: "Tecnico en acuicultura.",
+      habilidades: "Buceo comercial, seguridad.",
     },
   });
   assert.equal(response.status, 201);
   const cuerpo = await response.json();
+  const insercion = consultas.find(
+    ({ sql, parametros }) => sql.includes("INSERT INTO candidatos") && parametros[1] === "formulario@example.com"
+  );
+  assert.ok(insercion);
+  assert.equal(insercion.parametros[3], "11111111-1");
+  assert.match(insercion.parametros[6], /Buzo con experiencia/);
+  assert.equal(insercion.parametros[8], "Buceo comercial, seguridad.");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(avisos.length, 1);
   assert.equal(avisos[0].evento, "candidato_registrado");

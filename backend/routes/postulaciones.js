@@ -10,7 +10,7 @@ const {
   descargarArchivo,
 } = require("../services/googleDrive");
 const { esCorreoValido, sanearTexto } = require("../utils/texto");
-const { esTelefonoChileValido } = require("../utils/validaciones");
+const { esTelefonoChileValido, normalizarRut } = require("../utils/validaciones");
 const ESTADOS_POSTULACION = require("../domain/estados").estados("postulacion");
 const { cambiarEstadoConHistorial, listarHistorial } = require("../services/historialEstados");
 const { notificarEventoProceso } = require("../services/notificaciones");
@@ -128,6 +128,10 @@ function prepararPostulante(body) {
     { nombre: "nombre", etiqueta: "el nombre", maximo: 150 },
     { nombre: "correo", etiqueta: "el correo", maximo: 255 },
     { nombre: "telefono", etiqueta: "el teléfono", maximo: 50, requerido: false },
+    { nombre: "rut", etiqueta: "el RUT", maximo: 12, requerido: false },
+    { nombre: "perfil_profesional", etiqueta: "el perfil profesional", maximo: 2000, requerido: false },
+    { nombre: "educacion", etiqueta: "la educación", maximo: 4000, requerido: false },
+    { nombre: "habilidades", etiqueta: "las habilidades", maximo: 3000, requerido: false },
   ];
   const datos = {};
   for (const definicion of definiciones) {
@@ -141,7 +145,7 @@ function prepararPostulante(body) {
     });
     if (resultado.error) return { datos: null, error: resultado.error };
     if (definicion.requerido !== false && !resultado.valor) return { datos: null, error: `Ingresa ${definicion.etiqueta}.` };
-    if (resultado.valor.length > definicion.maximo) {
+    if (resultado.valor && resultado.valor.length > definicion.maximo) {
       return {
         datos: null,
         error: `Revisa ${definicion.etiqueta}: el máximo permitido es ${definicion.maximo} caracteres.`,
@@ -154,6 +158,13 @@ function prepararPostulante(body) {
   }
   if (datos.telefono && !esTelefonoChileValido(datos.telefono)) {
     return { datos: null, error: "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)." };
+  }
+  if (datos.rut) {
+    const rutNormalizado = normalizarRut(datos.rut);
+    if (!rutNormalizado) {
+      return { datos: null, error: "El RUT no tiene un formato válido (ej: 12345678-5)." };
+    }
+    datos.rut = rutNormalizado;
   }
   datos.correo = datos.correo.toLowerCase();
   return { datos, error: null };
@@ -211,8 +222,8 @@ function crearRouterPostulaciones(dependencias = {}) {
     limits: {
       fileSize: MAX_CV_BYTES,
       files: 1,
-      fields: 3,
-      parts: 4,
+      fields: 10,
+      parts: 12,
       fieldSize: 64 * 1024,
     },
   }).single("cv");
@@ -278,20 +289,55 @@ function crearRouterPostulaciones(dependencias = {}) {
       transaccionActiva = true;
 
       const oferta = await client.query(
-        "SELECT id, cargo FROM ofertas WHERE id = $1 AND publicada = TRUE",
+        "SELECT id, cargo, categoria FROM ofertas WHERE id = $1 AND publicada = TRUE",
         [ofertaId]
       );
       const cargoOferta = oferta.rows[0]?.cargo || "la oferta seleccionada";
+      const categoriaOferta = oferta.rows[0]?.categoria || "";
       if (!oferta.rows[0]) {
         await client.query("ROLLBACK");
         transaccionActiva = false;
         return res.status(404).json({ error: "La oferta no existe o no está publicada." });
       }
 
+      // Perfil completo desde la postulación: se busca el candidato por correo
+      // y, si no existe, se crea con los datos profesionales entregados y el
+      // cargo/categoría de la oferta. Si ya existía, solo se completan los
+      // campos profesionales que estaban vacíos.
+      let candidatoId = null;
+      const candidatoExistente = await client.query(
+        "SELECT id FROM candidatos WHERE LOWER(BTRIM(correo)) = $1 ORDER BY id LIMIT 1",
+        [datos.correo]
+      );
+      if (candidatoExistente.rows[0]) {
+        candidatoId = candidatoExistente.rows[0].id;
+        if (datos.perfil_profesional || datos.educacion || datos.habilidades) {
+          await client.query(
+            `UPDATE candidatos SET
+               perfil_profesional = CASE WHEN BTRIM(COALESCE(perfil_profesional, '')) = '' THEN $2 ELSE perfil_profesional END,
+               educacion = CASE WHEN BTRIM(COALESCE(educacion, '')) = '' THEN $3 ELSE educacion END,
+               habilidades = CASE WHEN BTRIM(COALESCE(habilidades, '')) = '' THEN $4 ELSE habilidades END
+             WHERE id = $1`,
+            [candidatoId, datos.perfil_profesional, datos.educacion, datos.habilidades]
+          );
+        }
+      } else {
+        const creadoCandidato = await client.query(
+          `INSERT INTO candidatos
+             (nombre, correo, email, telefono, rut, cargo_postulado, familia_cargo, perfil_profesional, educacion, habilidades)
+           VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+          [
+            datos.nombre, datos.correo, datos.telefono, datos.rut || null,
+            cargoOferta, categoriaOferta, datos.perfil_profesional, datos.educacion, datos.habilidades,
+          ]
+        );
+        candidatoId = creadoCandidato.rows[0].id;
+      }
+
       const creada = await client.query(
-        `INSERT INTO postulaciones (oferta_id, nombre, correo, telefono)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [ofertaId, datos.nombre, datos.correo, datos.telefono]
+        `INSERT INTO postulaciones (oferta_id, nombre, correo, telefono, candidato_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [ofertaId, datos.nombre, datos.correo, datos.telefono, candidatoId]
       );
       const postulacionId = creada.rows[0].id;
       const codigo = codigoPostulacion(postulacionId);
@@ -319,7 +365,7 @@ function crearRouterPostulaciones(dependencias = {}) {
            carpeta_nombre = nombre || ' (' || ${EXPRESION_CODIGO_SQL} || ')',
            actualizado_en = NOW()
          WHERE id = $6
-         RETURNING id, oferta_id, nombre, correo, telefono, estado, codigo, carpeta_nombre, creado_en, actualizado_en`,
+         RETURNING id, oferta_id, nombre, correo, telefono, candidato_id, estado, codigo, carpeta_nombre, creado_en, actualizado_en`,
         [
           archivoSubido.id,
           archivoSubido.name || nombreArchivo,
@@ -338,6 +384,7 @@ function crearRouterPostulaciones(dependencias = {}) {
 
       const respuestaPostulacion = {
         ...actualizada.rows[0],
+        candidato_id: actualizada.rows[0].candidato_id ?? candidatoId,
         codigo: actualizada.rows[0].codigo || codigo,
         carpeta_nombre: actualizada.rows[0].carpeta_nombre || carpetaNombre,
       };

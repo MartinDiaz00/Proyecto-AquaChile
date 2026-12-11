@@ -21,7 +21,10 @@ describe("FormularioPostulacion", () => {
 
     await user.type(screen.getByLabelText("Nombre completo *"), "Postulante de Prueba");
     await user.type(screen.getByLabelText("Correo electrónico *"), "postulante@example.com");
-    await user.type(screen.getByLabelText("Teléfono (opcional)"), "+56 9 0000 0000");
+    await user.type(screen.getByLabelText("Teléfono *"), "+56 9 0000 0000");
+    await user.type(screen.getByLabelText(/Perfil profesional/), "Buzo con experiencia en centros de cultivo.");
+    await user.type(screen.getByLabelText(/Educación y certificaciones/), "Tecnico en acuicultura.");
+    await user.type(screen.getByLabelText(/Habilidades principales/), "Buceo comercial, seguridad.");
     const archivo = new File(["%PDF-1.4"], "cv-prueba.pdf", { type: "application/pdf" });
     await user.upload(screen.getByLabelText("Currículum en PDF, DOC o DOCX *"), archivo);
     await user.click(screen.getByRole("button", { name: "Enviar postulación y CV" }));
@@ -32,6 +35,9 @@ describe("FormularioPostulacion", () => {
     expect(segundaLlamada[1].method).toBe("POST");
     expect(segundaLlamada[1].body).toBeInstanceOf(FormData);
     expect(segundaLlamada[1].body.get("nombre")).toBe("Postulante de Prueba");
+    expect(segundaLlamada[1].body.get("perfil_profesional")).toBe("Buzo con experiencia en centros de cultivo.");
+    expect(segundaLlamada[1].body.get("educacion")).toBe("Tecnico en acuicultura.");
+    expect(segundaLlamada[1].body.get("habilidades")).toBe("Buceo comercial, seguridad.");
     expect(segundaLlamada[1].body.get("cv")).toBe(archivo);
   });
 });

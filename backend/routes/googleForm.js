@@ -7,7 +7,7 @@ const {
   mensajeExcedeLargo,
   esCorreoValido,
 } = require("../utils/texto");
-const { esTelefonoChileValido } = require("../utils/validaciones");
+const { esTelefonoChileValido, normalizarRut } = require("../utils/validaciones");
 const { notificarEventoProceso } = require("../services/notificaciones");
 
 const FAMILIAS_CARGO = new Set([
@@ -22,8 +22,12 @@ const LARGOS = {
   nombre: 150,
   correo: 255,
   telefono: 50,
+  rut: 12,
   cargo_postulado: 150,
   familia_cargo: 100,
+  perfil_profesional: 2000,
+  educacion: 4000,
+  habilidades: 3000,
 };
 
 function compararTokenSeguro(tokenRecibido, tokenConfigurado) {
@@ -72,8 +76,12 @@ function validarCandidato(body) {
     ["nombre", "el nombre", true],
     ["correo", "el correo", true],
     ["telefono", "el teléfono", false],
+    ["rut", "el RUT", false],
     ["cargo_postulado", "el cargo", true],
     ["familia_cargo", "la familia de cargo", true],
+    ["perfil_profesional", "el perfil profesional", false],
+    ["educacion", "la educación", false],
+    ["habilidades", "las habilidades", false],
   ]) {
     const entrada = body[campo];
     if (entrada !== undefined && entrada !== null && typeof entrada !== "string") {
@@ -94,6 +102,13 @@ function validarCandidato(body) {
   }
   if (valores.telefono && !esTelefonoChileValido(valores.telefono)) {
     return { error: "El teléfono debe tener formato +56 (ej: +56 9 1234 5678)." };
+  }
+  if (valores.rut) {
+    const rutNormalizado = normalizarRut(valores.rut);
+    if (!rutNormalizado) {
+      return { error: "El RUT no tiene un formato válido (ej: 12345678-5)." };
+    }
+    valores.rut = rutNormalizado;
   }
   if (!FAMILIAS_CARGO.has(valores.familia_cargo)) {
     return { error: "La familia de cargo no es válida." };
@@ -133,6 +148,25 @@ function crearRouterGoogleForm({
         [datos.correo]
       );
       if (existente.rows[0]) {
+        // Si el formulario trae datos profesionales nuevos, se completan solo
+        // los campos que ese candidato todavía tenía vacíos.
+        if (datos.rut || datos.perfil_profesional || datos.educacion || datos.habilidades) {
+          await pool.query(
+            `UPDATE candidatos SET
+               rut = COALESCE(rut, $2),
+               perfil_profesional = CASE WHEN BTRIM(COALESCE(perfil_profesional, '')) = '' THEN $3 ELSE perfil_profesional END,
+               educacion = CASE WHEN BTRIM(COALESCE(educacion, '')) = '' THEN $4 ELSE educacion END,
+               habilidades = CASE WHEN BTRIM(COALESCE(habilidades, '')) = '' THEN $5 ELSE habilidades END
+             WHERE id = $1`,
+            [
+              existente.rows[0].id,
+              datos.rut || null,
+              datos.perfil_profesional || "",
+              datos.educacion || "",
+              datos.habilidades || "",
+            ]
+          );
+        }
         return res.status(200).json({
           estado: "duplicado",
           mensaje: "Ya existe un candidato con ese correo.",
@@ -142,16 +176,20 @@ function crearRouterGoogleForm({
 
       const resultado = await pool.query(
         `INSERT INTO candidatos
-           (nombre, correo, telefono, cargo_postulado, familia_cargo)
-         VALUES ($1, $2, $3, $4, $5)
+           (nombre, correo, telefono, rut, cargo_postulado, familia_cargo, perfil_profesional, educacion, habilidades)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT DO NOTHING
-         RETURNING id, nombre, correo, telefono, cargo_postulado, familia_cargo`,
+         RETURNING id, nombre, correo, telefono, rut, cargo_postulado, familia_cargo, perfil_profesional, educacion, habilidades`,
         [
           datos.nombre,
           datos.correo,
           datos.telefono,
+          datos.rut || null,
           datos.cargo_postulado,
           datos.familia_cargo,
+          datos.perfil_profesional || "",
+          datos.educacion || "",
+          datos.habilidades || "",
         ]
       );
 

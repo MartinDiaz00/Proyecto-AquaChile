@@ -31,8 +31,8 @@ Estado al 2026-12-08 (sesión de cierre EFT). Marca `[x]` solo lo verificado por
 
 ## Fase 1 completada (2026-12-08): cobertura ≥85 % por capa
 
-- [x] Backend **91,97 %** de líneas (129/129 pruebas; `test:coverage` con chequeo de umbral en exit 0).
-- [x] Frontend **92,28 %** de líneas con inclusión completa `all: true` (136/136 pruebas en 35 archivos; umbral `lines: 85` en `vite.config.js`). Detalle y metodología en `docs/INFORME_PRUEBAS.md`.
+- [x] Backend **91,58 %** de líneas (130/130 pruebas; `test:coverage` con chequeo de umbral en exit 0).
+- [x] Frontend **92,67 %** de líneas con inclusión completa `all: true` (136/136 pruebas en 35 archivos; umbral `lines: 85` en `vite.config.js`). Detalle y metodología en `docs/INFORME_PRUEBAS.md`.
 
 ## Perfil 360, IA revisable y bandeja operativa (2026-12-08)
 
