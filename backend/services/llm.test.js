@@ -471,3 +471,32 @@ test("fallback local: aspectos y gu�a de entrevista deterministas si Ollama no
   assert.match(guia[0].preguntas[0], /Buzo profesional/);
   assert.ok(guia.length >= 3);
 });
+
+test("fallback de guia: las preguntas cambian segun el perfil, la educacion y las habilidades", async (t) => {
+  t.mock.method(global, "fetch", async () => { throw new Error("Ollama caido"); });
+
+  const guiaBuzo = await generarPreguntasEntrevista(
+    "Buzo profesional",
+    "Operaciones",
+    "Buzo comercial con experiencia en mantencion submarina en centros de cultivo.",
+    "Tecnico en acuicultura. Curso de buceo comercial.",
+    "buceo comercial, mantencion de redes, seguridad operacional"
+  );
+  const textoBuzo = JSON.stringify(guiaBuzo);
+  assert.match(textoBuzo, /buceo comercial/);
+  assert.match(textoBuzo, /mantencion submarina/);
+  assert.match(textoBuzo, /Tecnico en acuicultura/);
+  assert.match(textoBuzo, /seguridad en el agua/);
+
+  const guiaAnalista = await generarPreguntasEntrevista(
+    "Analista de datos",
+    "Profesional A",
+    "Analista con experiencia en reportes y SQL para operaciones.",
+    "Ingenieria en informatica.",
+    "SQL, Excel avanzado, Power BI"
+  );
+  const textoAnalista = JSON.stringify(guiaAnalista);
+  assert.match(textoAnalista, /SQL/);
+  assert.match(textoAnalista, /Power BI/);
+  assert.notEqual(textoBuzo, textoAnalista);
+});

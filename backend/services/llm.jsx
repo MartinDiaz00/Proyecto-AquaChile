@@ -94,27 +94,57 @@ function aspectosLocales(cargo, familiaCargo) {
   ].join("\n");
 }
 
-function preguntasLocalesEntrevista(cargo, familiaCargo) {
+function preguntasLocalesEntrevista(cargo, familiaCargo, perfilProfesional = "", educacion = "", habilidades = "") {
+  const limpiar = (texto) => String(texto || "").replace(/\s+/g, " ").trim();
+  const primeraOracion = (texto) => limpiar(texto).split(/(?<=[.!?])\s+/)[0] || "";
+  const listaHabilidades = limpiar(habilidades)
+    .split(/[,;•]/)
+    .map((habilidad) => habilidad.trim())
+    .filter((habilidad) => habilidad.length > 2)
+    .slice(0, 4);
+  const extractoPerfil = primeraOracion(perfilProfesional).slice(0, 180);
+  const extractoEducacion = primeraOracion(educacion).slice(0, 140);
+  const habilidadPrincipal = listaHabilidades[0] || "tu área principal";
+  const habilidadSecundaria = listaHabilidades[1] || "trabajo en equipo";
+  const contextoCompleto = `${cargo} ${familiaCargo} ${perfilProfesional} ${habilidades}`.toLowerCase();
+
+  let focoSeguridad = "las normas de seguridad y calidad propias del cargo";
+  if (/buceo|submarin|acuic/.test(contextoCompleto)) {
+    focoSeguridad = "la seguridad en el agua, los procedimientos de buceo y el registro de faenas";
+  } else if (/mantenc|mecan|tecnico|industrial/.test(contextoCompleto)) {
+    focoSeguridad = "el diagnóstico de fallas, la mantención preventiva y el trabajo seguro con equipos";
+  } else if (/logist|inventario|abastec|bodega/.test(contextoCompleto)) {
+    focoSeguridad = "el control de inventarios, la exactitud de los registros y la coordinación con operaciones";
+  } else if (/calidad|bioseguridad/.test(contextoCompleto)) {
+    focoSeguridad = "los controles de calidad, la trazabilidad y el cumplimiento de protocolos";
+  } else if (/reclut|seleccion|personas|rrhh/.test(contextoCompleto)) {
+    focoSeguridad = "la confidencialidad, la entrevista estructurada y el registro de evidencias";
+  }
+
   return [
     {
       tema: "Experiencia relacionada",
       preguntas: [
-        `¿Qué experiencia tienes en funciones relacionadas con ${cargo}?`,
-        `Coméntanos una situación concreta de tu trabajo en ${familiaCargo} y cómo la resolviste.`,
+        extractoPerfil
+          ? `En tu perfil mencionas: "${extractoPerfil}". Cuéntanos una situación concreta de esa experiencia en ${cargo}.`
+          : `¿Qué experiencia tienes en funciones relacionadas con ${cargo}?`,
+        `Has trabajado con ${habilidadPrincipal}. ¿Cómo aplicarías eso en el día a día de ${cargo}?`,
       ],
     },
     {
-      tema: "Seguridad y calidad",
+      tema: `Habilidades: ${habilidadPrincipal}`,
       preguntas: [
-        "¿Cómo aplicas las normas de seguridad en tu trabajo diario?",
-        "¿Cómo verificas la calidad de tu trabajo antes de entregarlo?",
+        `Profundicemos en ${habilidadPrincipal}: ¿qué procedimiento sigues paso a paso?`,
+        `Y en ${habilidadSecundaria}: ¿cómo lo combinas con ${habilidadPrincipal} y con ${listaHabilidades[2] || "trabajo en equipo"} cuando hay presión de tiempo?`,
       ],
     },
     {
-      tema: "Trabajo en equipo",
+      tema: "Formación, seguridad y equipo",
       preguntas: [
-        "Cuéntanos cómo trabajas con tu equipo y con las jefaturas.",
-        "¿Cómo te adaptas a cambios de turnos o procedimientos?",
+        extractoEducacion
+          ? `Tu formación incluye: "${extractoEducacion}". ¿Cómo la utilizas hoy en tu trabajo en ${familiaCargo}?`
+          : `¿Qué formación o certificación consideras clave para desempeñarte en ${familiaCargo}?`,
+        `En ${cargo}, ¿cómo aseguras ${focoSeguridad} sin dejar de cumplir los plazos?`,
       ],
     },
   ];
@@ -263,7 +293,7 @@ async function sugerirAspectosIndagar(cargo, familiaCargo) {
 
 async function generarPreguntasEntrevista(cargo, familiaCargo, perfilProfesional, educacion, habilidades) {
   if (!esOllamaLocal()) {
-    if (fallbackLocalHabilitado()) return preguntasLocalesEntrevista(cargo, familiaCargo);
+    if (fallbackLocalHabilitado()) return preguntasLocalesEntrevista(cargo, familiaCargo, perfilProfesional, educacion, habilidades);
     throw new Error("El asistente de entrevista solo se permite con Ollama en este equipo (localhost).");
   }
 
@@ -314,7 +344,7 @@ async function generarPreguntasEntrevista(cargo, familiaCargo, perfilProfesional
     );
   } catch (error) {
     if (!fallbackLocalHabilitado()) throw error;
-    return preguntasLocalesEntrevista(cargo, familiaCargo);
+    return preguntasLocalesEntrevista(cargo, familiaCargo, perfilProfesional, educacion, habilidades);
   }
 
   let resultado;
