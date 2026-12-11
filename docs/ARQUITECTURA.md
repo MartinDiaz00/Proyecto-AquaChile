@@ -88,7 +88,7 @@ flowchart LR
 | UI | Bootstrap 5.3 + Bootstrap Icons + tokens CSS propios | Componentes consistentes y accesibles sin dependencias pesadas de UI; los colores se sobrescriben por variables (ver `docs/MARCA.md`). |
 | Backend | Express 5 (monolito) | Alcance académico: despliegue simple, sin microservicios innecesarios. |
 | Datos | PostgreSQL en Neon + migraciones SQL numeradas | Persistencia real, relaciones e índices; historial inmutable con trigger. |
-| Auth | JWT Bearer + bcrypt + roles por endpoint | Estándar simple para la rúbrica; la evolución a Entra ID está simulada y documentada (`docs/ENTRA_ID_SIMULADO.md`). |
+| Auth | JWT Bearer + bcrypt + roles por endpoint | Estándar simple para la rúbrica; la evolución a Entra ID está simulada (cuentas locales del dominio institucional con rol único, sin conexión a un tenant real). |
 | Correo | Resend desde el backend | Plantillas HTML, registro de éxito/error en BD, sin exponer la clave en el frontend. |
 | Agenda | Google Calendar API (googleapis) | Eventos con invitados y Meet (`conferenceData`), con espejo local persistente. |
 | Archivos | Google Drive (carpetas privadas por entidad) | CV e informes fuera del disco efímero del hosting; descarga solo autorizada. |
@@ -105,15 +105,14 @@ flowchart LR
 | Google Calendar + Meet | Implementado (crear/reprogramar con `conferenceDataVersion: 1`, invitados y persistencia local) y probado con mock de `googleapis`. Requiere refresh token vigente: `backend/scripts/prueba-calendar.js` tras reautorizar con `npm run autorizar-drive`. |
 | Google Drive | Implementado para CV/reportes/carpetas; depende de la misma autorización OAuth. |
 | Ollama | Local verificado en desarrollo (`qwen2.5:7b`); acceso remoto para Render pendiente (túnel propio con `OLLAMA_PERMITIR_REMOTO=true`). Sin Ollama, el fallback local cubre análisis de CV, aspectos y guía. |
-| Microsoft Entra ID | **Simulado**, sin conexión real (ver `docs/ENTRA_ID_SIMULADO.md`). |
+| Microsoft Entra ID | **Simulado**, sin conexión real: cuentas locales del dominio institucional con rol único por usuario, equivalentes a los claims de una app registration (flujo OIDC reemplazado por el login local actual). |
 
 ## Despliegue y limitaciones conocidas
 
 - Dos servicios en Render (backend Express + frontend estático) alimentados
-  desde GitHub; sin commit/push automático desde esta carpeta local (ver
-  `docs/ENTREGA_GIT.md`). Antes de desplegar el backend nuevo hay que aplicar
-  las migraciones pendientes en Neon (11 y 12 ya aplicadas en la base actual;
-  verificar en cada entorno nuevo).
+  desde GitHub con despliegue automático al empujar a `main`. Antes de
+  desplegar el backend nuevo en un entorno nuevo hay que aplicar las
+  migraciones pendientes en Neon en orden (01 a 15).
 - El disco de Render es efímero: por eso los archivos viven en Drive y la
   evidencia/pruebas viven en el repo, no en el servidor.
 - Variables obligatorias del backend en `.env` (sin valores en el repo):

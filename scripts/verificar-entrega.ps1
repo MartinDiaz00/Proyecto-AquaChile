@@ -33,7 +33,7 @@ Ejecutar-Paso "Frontend: pruebas" "$raiz\frontend" "npm.cmd test"
 Ejecutar-Paso "Frontend: cobertura (>=85% líneas)" "$raiz\frontend" "npm.cmd run test:coverage"
 Ejecutar-Paso "Frontend: build" "$raiz\frontend" "npm.cmd run build"
 
-# 3) Auditoría de dependencias (solo reporta; los hallazgos conocidos constan en docs/ESTADO_VERIFICADO.md).
+# 3) Auditoría de dependencias (solo reporta; los hallazgos se informan en la salida).
 Write-Host "`n=== Auditoría npm (backend) ===" -ForegroundColor Cyan
 Push-Location "$raiz\backend"; npm.cmd audit 2>&1 | Select-Object -Last 3; Pop-Location
 Write-Host "`n=== Auditoría npm (frontend) ===" -ForegroundColor Cyan
