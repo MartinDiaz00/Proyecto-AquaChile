@@ -11,7 +11,7 @@ Método: ejecución de pruebas/build/arranque, consultas `information_schema` de
 | Frontend 38/38 en 16 archivos | `npm.cmd test` en `frontend/` | **Coincide:** 16 archivos, 38 pass |
 | Build frontend correcto | `npm.cmd run build` | **Coincide:** built OK (persiste el warning de chunk > 500 kB, previo) |
 | Backend arranca | `npm.cmd run dev` + `GET /health` | **Coincide:** `{"ok":true}`; `GET /api/ofertas/publicas` devolvió 2 ofertas |
-| Cobertura 62,86 % / 68,62 % | No re-medida en Fase 0 (eso corresponde a Fase 1) | **Actualizado en Fase 1:** backend 91,88 % y frontend 92,3 % con inclusión completa de archivos; ver `docs/INFORME_PRUEBAS.md` |
+| Cobertura 62,86 % / 68,62 % | No re-medida en Fase 0 (eso corresponde a Fase 1) | **Actualizado en Fase 1:** backend 91,97 % y frontend 92,28 % con inclusión completa de archivos; ver `docs/INFORME_PRUEBAS.md` |
 | Migración 11 aplicada | Consultas de solo lectura (ver §2) | **Confirmada** |
 | Sin `.git` local | `Test-Path .git` → False | **Confirmado**; ver `docs/ENTREGA_GIT.md`. No se hizo `git init` |
 

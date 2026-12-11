@@ -102,7 +102,14 @@ describe("Candidatos", () => {
   it("lista tarjetas, filtra por búsqueda y muestra el estado vacío", async () => {
     const { container } = montar();
     expect(await screen.findByText("Ana Soto")).toBeTruthy();
+    // Por defecto solo se ven perfiles completos: Luis (incompleto) queda oculto.
+    expect(screen.getByText("Completo")).toBeTruthy();
+    expect(screen.queryByText("Luis Díaz")).toBeNull();
+    expect(screen.getByText(/1 de 2 candidatos/)).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText("Solo perfiles completos"));
     expect(screen.getByText("Luis Díaz")).toBeTruthy();
+    expect(screen.getByText(/Incompleto · faltan/)).toBeTruthy();
     expect(screen.getByText(/2 de 2 candidatos/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Buscar candidatos"), { target: { value: "luis" } });
@@ -183,6 +190,7 @@ describe("Candidatos", () => {
     await waitFor(() => expect(editarCandidato).toHaveBeenCalledWith(1, expect.objectContaining({ nombre: "Ana María Soto" })));
     await waitFor(() => expect(mostrarToast).toHaveBeenCalledWith("Candidato actualizado correctamente", "success"));
 
+    fireEvent.click(screen.getByLabelText("Solo perfiles completos"));
     fireEvent.click(screen.getByLabelText("Editar candidato Luis Díaz"));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByText("Editando candidato")).toBeNull());
@@ -205,6 +213,7 @@ describe("Candidatos", () => {
   it("sube un CV válido, rechaza tipo inválido y archivos sobre 10 MB", async () => {
     const { container } = montar();
     await screen.findByText("Ana Soto");
+    fireEvent.click(screen.getByLabelText("Solo perfiles completos"));
     const inputs = container.querySelectorAll('input[type="file"]');
     expect(inputs.length).toBe(2);
 
@@ -228,7 +237,8 @@ describe("Candidatos", () => {
     montar();
     await screen.findByText("Ana Soto");
 
-    // Luis no tiene perfil/educación/habilidades.
+    // Luis no tiene perfil/educación/habilidades (y está oculto por el filtro de completos).
+    fireEvent.click(screen.getByLabelText("Solo perfiles completos"));
     fireEvent.click(botonEnTarjeta("Luis Díaz", "Generar CV Word"));
     await waitFor(() => expect(mostrarToast).toHaveBeenCalledWith(expect.stringMatching(/Completa el perfil/), "error"));
 
@@ -267,6 +277,7 @@ describe("Candidatos", () => {
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/archivos/cvs/10", expect.objectContaining({ method: "DELETE" })));
     await waitFor(() => expect(mostrarToast).toHaveBeenCalledWith("CV eliminado de Google Drive.", "success"));
 
+    fireEvent.click(screen.getByLabelText("Solo perfiles completos"));
     fireEvent.click(screen.getByTitle("Quitar referencia después de eliminarlo de OneDrive"));
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/archivos/cvs/11/referencia", expect.objectContaining({ method: "DELETE" })));
     await waitFor(() => expect(mostrarToast).toHaveBeenCalledWith("Referencia antigua eliminada.", "success"));

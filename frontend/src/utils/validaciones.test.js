@@ -139,6 +139,8 @@ describe("RUT chileno y teléfono +56", () => {
     expect(normalizarTelefonoChile("+56 9 1234 5678")).toBe("+56912345678");
     expect(normalizarTelefonoChile("9 1234 5678")).toBe("+56912345678");
     expect(normalizarTelefonoChile("+56 2 1234 5678")).toBe("+56212345678");
+    expect(normalizarTelefonoChile("56912345678")).toBe("+56912345678");
+    expect(normalizarTelefonoChile("56 9 1234 5678")).toBe("+56912345678");
     expect(normalizarTelefonoChile("12345678")).toBeNull();
     expect(esTelefonoChileValido("+56 9 8765 4321")).toBe(true);
     expect(esTelefonoChileValido("teléfono")).toBe(false);

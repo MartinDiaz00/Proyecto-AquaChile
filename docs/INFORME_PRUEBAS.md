@@ -6,8 +6,8 @@ Fecha: 2026-12-08 (Fase 1 — cobertura). Resultados reales de esta versión. El
 
 ```powershell
 cd backend
-npm.cmd test                  # rutas (69 pruebas)
-npm.cmd run test:all          # todo el backend (127 pruebas)
+npm.cmd test                  # rutas (74 pruebas)
+npm.cmd run test:all          # todo el backend (129 pruebas)
 npm.cmd run test:coverage     # c8 con --check-coverage --lines 85 (falla si baja del umbral)
 npm.cmd run test:coverage:report
 
@@ -21,10 +21,10 @@ npm.cmd run build
 
 | Capa | Pruebas | Resultado | Cobertura de líneas | Umbral 85 % |
 |---|---|---|---|---|
-| Backend `node --test` (todo) | 127 | 127/127 correctas | — | — |
-| Backend `npm test` (rutas) | 69 | 69/69 correctas | — | — |
-| Backend cobertura (`test:coverage`, exit 0) | — | Reporte en `backend/coverage/` | **91,88 %** | **Alcanzado** |
-| Frontend | 35 archivos / 134 | 134/134 correctas | **92,3 %** (1944/2106) | **Alcanzado** |
+| Backend `node --test` (todo) | 129 | 129/129 correctas | — | — |
+| Backend `npm test` (rutas) | 74 | 74/74 correctas | — | — |
+| Backend cobertura (`test:coverage`, exit 0) | — | Reporte en `backend/coverage/` | **91,97 %** | **Alcanzado** |
+| Frontend | 35 archivos / 136 | 136/136 correctas | **92,28 %** (1987/2153) | **Alcanzado** |
 | Frontend build | — | Correcto, warning chunk > 500 kB (previo) | — | — |
 
 ## Metodología de cobertura (sin exclusiones de negocio)

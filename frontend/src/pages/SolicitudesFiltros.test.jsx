@@ -14,6 +14,7 @@ vi.mock("../services/api", () => ({ apiFetch: vi.fn() }));
 
 const revertirEstado = vi.fn().mockResolvedValue({});
 const avanceDirecto = vi.fn().mockResolvedValue({});
+const eliminarSolicitud = vi.fn().mockResolvedValue({});
 
 describe("Solicitudes (filtros, exportación y reversión)", () => {
   beforeEach(() => {
@@ -32,6 +33,8 @@ describe("Solicitudes (filtros, exportación y reversión)", () => {
       ],
       avanzarEstado: avanceDirecto,
       revertirEstado,
+      eliminarSolicitud,
+      recargarDatos: vi.fn(),
       nombreCandidato: (id) => (id === 3 ? "Jose Perez" : "María Díaz"),
       cargando: false,
     });
@@ -120,5 +123,21 @@ describe("Solicitudes (filtros, exportación y reversión)", () => {
       expect.objectContaining({ method: "POST" }),
     ));
     expect(confirmar).toHaveBeenCalled();
+  });
+
+  it("elimina una solicitud solo tras confirmar y muestra el error si el servidor bloquea", async () => {
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(
+      <MemoryRouter>
+        <Solicitudes />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar solicitud 7" }));
+    expect(eliminarSolicitud).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar solicitud 7" }));
+    await waitFor(() => expect(eliminarSolicitud).toHaveBeenCalledWith(7));
+    expect(confirmar).toHaveBeenCalledTimes(2);
   });
 });

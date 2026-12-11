@@ -45,6 +45,7 @@ function instalarMocks() {
         if (sql.includes("FROM solicitudes WHERE candidato_id")) return { rows: estado.tieneSolicitudes ? [{ id: 1 }] : [] };
         if (sql.startsWith("SELECT id, candidato_id, drive_item_id")) return { rows: [{ id: 16, nombre_archivo: "CV.pdf" }] };
         if (sql.includes("FROM archivos_candidato")) return { rows: estado.archivos };
+        if (sql.startsWith("UPDATE postulaciones SET candidato_id")) return { rows: [] };
         if (sql.startsWith("DELETE FROM candidatos")) return { rows: [] };
         if (sql.includes("FROM postulaciones p")) return { rows: [{ id: "post-1", codigo: "POST-1", estado: "Evaluando" }] };
         if (sql.includes("FROM eventos_calendario")) return { rows: [{ id: "ev-1", resumen: "Entrevista" }] };

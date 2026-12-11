@@ -37,6 +37,10 @@ test("teléfono +56: normaliza móvil y fijo, con y sin código de país", () =>
   assert.equal(normalizarTelefonoChile("9 1234 5678"), "+56912345678");
   assert.equal(normalizarTelefonoChile("+56 2 1234 5678"), "+56212345678");
   assert.equal(normalizarTelefonoChile("+56 (9) 1234-5678"), "+56912345678");
+  // Formatos típicos de Google Forms: sin "+" inicial o con apóstrofo de planilla.
+  assert.equal(normalizarTelefonoChile("56912345678"), "+56912345678");
+  assert.equal(normalizarTelefonoChile("56 9 1234 5678"), "+56912345678");
+  assert.equal(normalizarTelefonoChile("'56912345678"), "+56912345678");
 
   assert.equal(normalizarTelefonoChile("12345678"), null);
   assert.equal(normalizarTelefonoChile("+56 1 1234 5678"), null);

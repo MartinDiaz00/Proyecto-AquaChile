@@ -242,4 +242,23 @@ describe("DataContext", () => {
     });
     expect(contexto.solicitudes[0].estado).toBe("Finalizada");
   });
+
+  it("eliminarSolicitud llama a la API, quita la fila local y traduce errores", async () => {
+    montar({
+      handler: async (ruta, opciones) => {
+        if (ruta === "/solicitudes/4" && opciones.method === "DELETE") {
+          return respuesta({ mensaje: "Solicitud eliminada correctamente.", id: 4 });
+        }
+        return respuesta({});
+      },
+    });
+    await esperarCarga();
+    expect(contexto.solicitudes.length).toBe(1);
+
+    await act(async () => { await contexto.eliminarSolicitud(4); });
+    expect(contexto.solicitudes.length).toBe(0);
+
+    apiFetch.mockImplementation(async () => respuesta({ error: "Tiene una evaluacion registrada" }, { ok: false, status: 409 }));
+    await expect(contexto.eliminarSolicitud(4)).rejects.toThrowError(/evaluacion registrada/);
+  });
 });

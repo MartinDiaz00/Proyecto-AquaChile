@@ -7,6 +7,7 @@ const TOKEN = "token-de-prueba";
 let server;
 let baseUrl;
 let consultas;
+let avisos;
 let idSiguiente;
 
 before(async () => {
@@ -35,9 +36,11 @@ before(async () => {
     },
   };
 
+  avisos = [];
   app.use("/api/google-form", crearRouterGoogleForm({
     pool,
     obtenerToken: () => TOKEN,
+    notificar: async (datos) => { avisos.push(datos); return { enviado: true, id: "email-test" }; },
   }));
   server = await new Promise((resolve) => {
     const httpServer = app.listen(0, "127.0.0.1", () => resolve(httpServer));
@@ -157,4 +160,23 @@ test("responde 201 y usa parámetros para insertar un candidato válido", async 
     "Analista",
     "Profesional A",
   ]);
+});
+
+test("acepta telefono chileno sin + y avisa al equipo del candidato nuevo", async () => {
+  avisos = [];
+  const response = await enviar({
+    token: TOKEN,
+    candidato: {
+      nombre: "Candidato Formulario",
+      correo: "formulario@example.com",
+      telefono: "56987654321",
+      cargo_postulado: "Buzo profesional",
+      familia_cargo: "Operario Calificado",
+    },
+  });
+  assert.equal(response.status, 201);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].evento, "candidato_registrado");
+  assert.match(avisos[0].asunto, /Nuevo candidato registrado: Candidato Formulario/);
 });

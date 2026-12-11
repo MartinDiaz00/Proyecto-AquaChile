@@ -36,10 +36,15 @@ export function esRutValido(valor) {
 
 export function normalizarTelefonoChile(valor) {
   if (valor === null || valor === undefined) return null;
-  const limpio = String(valor).replace(/[\s()-]/g, "");
+  // Google Forms / Apps Script a veces entrega el número sin el "+" inicial
+  // (o con apóstrofo de Excel/Sheets); se acepta 56… y se normaliza a +56….
+  const limpio = String(valor).replace(/[\s()-]/g, "").replace(/^'/, "");
   if (/^\+569\d{8}$/.test(limpio)) return limpio;
   if (/^\+562\d{8}$/.test(limpio)) return limpio;
   if (/^\+56\d{8}$/.test(limpio)) return limpio;
+  if (/^569\d{8}$/.test(limpio)) return `+${limpio}`;
+  if (/^562\d{8}$/.test(limpio)) return `+${limpio}`;
+  if (/^56\d{8}$/.test(limpio)) return `+${limpio}`;
   if (/^9\d{8}$/.test(limpio)) return `+56${limpio}`;
   return null;
 }

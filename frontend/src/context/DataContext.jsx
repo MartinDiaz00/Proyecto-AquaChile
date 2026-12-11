@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { apiFetch } from "../services/api";
 import { ESTADOS_SOLICITUD, estadoAnterior, estadoSiguiente } from "../domain/estados";
 
@@ -69,54 +69,68 @@ export function DataProvider({ children }) {
   const [guardando, setGuardando] = useState(false);
 
   const flujoEstados = ESTADOS_SOLICITUD;
+  const montadoRef = useRef(true);
 
-  useEffect(() => {
+  const cargarDatos = useCallback(async ({ mostrarCargando = true } = {}) => {
     const token = localStorage.getItem("tokenSGP") || sessionStorage.getItem("tokenSGP");
     if (!token) {
-      setCargando(false);
-      return undefined;
+      if (mostrarCargando) setCargando(false);
+      return;
     }
-
-    let vigente = true;
-    setCargando(true);
-
-    Promise.all([
-      apiFetch("/candidatos"),
-      apiFetch("/solicitudes"),
-    ])
-      .then(async ([candidatosRes, solicitudesRes]) => {
-        if (!vigente) return;
-        const candidatosApi = await candidatosRes.safeJson();
-        const solicitudesApi = await solicitudesRes.safeJson();
-        if (!candidatosRes.ok || !solicitudesRes.ok) {
-          const esErrorRed =
-            candidatosApi._nonJson ||
-            solicitudesApi._nonJson ||
-            candidatosApi.mensaje?.includes("conectar") ||
-            solicitudesApi.mensaje?.includes("conectar");
-          if (!esErrorRed) {
-            setError(
-              candidatosApi.mensaje ||
-                solicitudesApi.mensaje ||
-                "No se pudieron cargar los datos."
-            );
-          } else {
-            setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
-          }
+    if (mostrarCargando) setCargando(true);
+    try {
+      const [candidatosRes, solicitudesRes] = await Promise.all([
+        apiFetch("/candidatos"),
+        apiFetch("/solicitudes"),
+      ]);
+      if (!montadoRef.current) return;
+      const candidatosApi = await candidatosRes.safeJson();
+      const solicitudesApi = await solicitudesRes.safeJson();
+      if (!candidatosRes.ok || !solicitudesRes.ok) {
+        if (!mostrarCargando) return; // Recarga silenciosa: se conserva lo último mostrado.
+        const esErrorRed =
+          candidatosApi._nonJson ||
+          solicitudesApi._nonJson ||
+          candidatosApi.mensaje?.includes("conectar") ||
+          solicitudesApi.mensaje?.includes("conectar");
+        if (!esErrorRed) {
+          setError(
+            candidatosApi.mensaje ||
+              solicitudesApi.mensaje ||
+              "No se pudieron cargar los datos."
+          );
         } else {
-          setCandidatos(candidatosApi.map(candidatoDesdeApi));
-          setSolicitudes(solicitudesApi.map(solicitudDesdeApi));
+          setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
         }
-        setCargando(false);
-      })
-      .catch(() => {
-        if (!vigente) return;
-        setCargando(false);
-        setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
-      });
-
-    return () => { vigente = false; };
+      } else {
+        setCandidatos(candidatosApi.map(candidatoDesdeApi));
+        setSolicitudes(solicitudesApi.map(solicitudDesdeApi));
+        if (mostrarCargando) setError(null);
+      }
+    } catch {
+      if (!montadoRef.current || !mostrarCargando) return;
+      setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
+    } finally {
+      if (mostrarCargando && montadoRef.current) setCargando(false);
+    }
   }, []);
+
+  const recargarDatos = useCallback(() => cargarDatos({ mostrarCargando: false }), [cargarDatos]);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    cargarDatos();
+    // Al volver a la pestaña (ej: tras enviar el formulario de Google), los
+    // datos se refrescan solos sin recargar la página completa.
+    const alVolver = () => {
+      if (document.visibilityState === "visible") recargarDatos();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      montadoRef.current = false;
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [cargarDatos, recargarDatos]);
 
   const agregarCandidato = async (form) => {
     setGuardando(true);
@@ -201,6 +215,23 @@ export function DataProvider({ children }) {
         throw new Error(errorData.error || errorData.mensaje || "No se pudo eliminar el candidato.");
       }
       setCandidatos((prev) => prev.filter((c) => c.id !== id));
+      return resultado.safeJson();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const eliminarSolicitud = async (id) => {
+    setGuardando(true);
+    try {
+      const resultado = await apiFetch(`/solicitudes/${id}`, {
+        method: "DELETE",
+      });
+      if (!resultado.ok) {
+        const errorData = await resultado.safeJson();
+        throw new Error(errorData.error || errorData.mensaje || "No se pudo eliminar la solicitud.");
+      }
+      setSolicitudes((prev) => prev.filter((s) => s.id !== id));
       return resultado.safeJson();
     } finally {
       setGuardando(false);
@@ -340,6 +371,8 @@ export function DataProvider({ children }) {
         agregarCandidato,
         editarCandidato,
         eliminarCandidato,
+        eliminarSolicitud,
+        recargarDatos,
         agregarSolicitud,
         avanzarEstado,
         revertirEstado,

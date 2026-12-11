@@ -26,7 +26,14 @@ export async function apiFetch(path, options = {}) {
   try {
     response = await fetch(fullUrl, { ...options, headers });
   } catch {
-    throw new Error("No se pudo conectar con el servidor. ¿Está corriendo el backend?");
+    // La instancia gratuita de Render se duerme: el primer intento puede
+    // fallar mientras despierta. Se reintenta una vez antes de rendirse.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      response = await fetch(fullUrl, { ...options, headers });
+    } catch {
+      throw new Error("No se pudo conectar con el servidor. ¿Está corriendo el backend?");
+    }
   }
 
   if (response.status === 401) {

@@ -17,8 +17,29 @@ function obtenerIniciales(nombre = "") {
   return nombre.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join("").toUpperCase() || "?";
 }
 
+const CAMPOS_COMPLETO = [
+  ["nombre", "nombre"],
+  ["correo", "correo"],
+  ["telefono", "teléfono"],
+  ["cargoPostulado", "cargo"],
+  ["familiaCargo", "familia"],
+  ["perfilProfesional", "perfil"],
+  ["educacion", "educación"],
+  ["habilidades", "habilidades"],
+];
+
+function camposFaltantes(candidato) {
+  return CAMPOS_COMPLETO
+    .filter(([campo]) => !String(candidato[campo] || "").trim())
+    .map(([, etiqueta]) => etiqueta);
+}
+
+function esPerfilCompleto(candidato) {
+  return camposFaltantes(candidato).length === 0;
+}
+
 function Candidatos() {
-  const { candidatos, agregarCandidato, editarCandidato, eliminarCandidato, guardando } = useData();
+  const { candidatos, agregarCandidato, editarCandidato, eliminarCandidato, recargarDatos, guardando } = useData();
   const { permisos } = useAuth();
   const { mostrarToast } = useToast();
 
@@ -26,6 +47,7 @@ function Candidatos() {
   const [editandoId, setEditandoId] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const [soloCompletos, setSoloCompletos] = useState(true);
   const [eliminandoId, setEliminandoId] = useState(null);
   const [archivosCv, setArchivosCv] = useState([]);
   const [subiendoCvId, setSubiendoCvId] = useState(null);
@@ -388,11 +410,11 @@ function Candidatos() {
 
   const candidatosFiltrados = candidatos.filter((c) => {
     const texto = busqueda.toLowerCase();
-    return (
+    const coincideBusqueda =
       c.nombre.toLowerCase().includes(texto) ||
       (c.correo || "").toLowerCase().includes(texto) ||
-      (c.cargoPostulado || "").toLowerCase().includes(texto)
-    );
+      (c.cargoPostulado || "").toLowerCase().includes(texto);
+    return coincideBusqueda && (!soloCompletos || esPerfilCompleto(c));
   });
 
   return (
@@ -402,16 +424,23 @@ function Candidatos() {
         eyebrow="Gestión de talento"
         title="Candidatos"
         description="Registra perfiles y centraliza sus datos, CV y evaluaciones."
-        actions={permisos.candidatos && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={guardando}
-            onClick={() => (mostrarForm ? cerrarFormulario() : setMostrarForm(true))}
-          >
-            <i className={`bi ${mostrarForm ? "bi-x-lg" : "bi-person-plus"} me-1`}></i>
-            {mostrarForm ? "Cerrar formulario" : "Nuevo candidato"}
-          </button>
+        actions={(
+          <>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => recargarDatos && recargarDatos()}>
+              <i className="bi bi-arrow-clockwise me-1"></i>Actualizar
+            </button>
+            {permisos.candidatos && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={guardando}
+                onClick={() => (mostrarForm ? cerrarFormulario() : setMostrarForm(true))}
+              >
+                <i className={`bi ${mostrarForm ? "bi-x-lg" : "bi-person-plus"} me-1`}></i>
+                {mostrarForm ? "Cerrar formulario" : "Nuevo candidato"}
+              </button>
+            )}
+          </>
         )}
       />
 
@@ -611,6 +640,16 @@ function Candidatos() {
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
+        <div className="form-check">
+          <input
+            id="solo-completos"
+            type="checkbox"
+            className="form-check-input"
+            checked={soloCompletos}
+            onChange={(e) => setSoloCompletos(e.target.checked)}
+          />
+          <label className="form-check-label" htmlFor="solo-completos">Solo perfiles completos</label>
+        </div>
         <span className="search-results-count">{candidatosFiltrados.length} de {candidatos.length} {candidatos.length === 1 ? "candidato" : "candidatos"}</span>
       </div>
 
@@ -679,7 +718,7 @@ function Candidatos() {
       {candidatosFiltrados.length === 0 ? (
         <div className="estado-vacio">
           <i className="bi bi-inbox"></i>
-          <h3>{candidatos.length === 0 ? "Aún no hay candidatos registrados." : "Ningún candidato coincide con la búsqueda."}</h3>
+          <h3>{candidatos.length === 0 ? "Aún no hay candidatos registrados." : soloCompletos ? "Ningún perfil completo coincide con la búsqueda." : "Ningún candidato coincide con la búsqueda."}</h3>
           {candidatos.length === 0 && permisos.candidatos && (
             <p className="mt-2 text-muted">Usa el botón <strong>“Nuevo candidato”</strong> para agregar uno.</p>
           )}
@@ -747,6 +786,16 @@ function Candidatos() {
                 <span className="familia-chip">
                   <i className="bi bi-briefcase me-1"></i>{c.familiaCargo || "Sin familia de cargo"}
                 </span>
+                {(() => {
+                  const faltantes = camposFaltantes(c);
+                  return faltantes.length === 0 ? (
+                    <span className="badge text-bg-success ms-2">Completo</span>
+                  ) : (
+                    <span className="badge text-bg-warning ms-2" title={`Faltan: ${faltantes.join(", ")}`}>
+                      Incompleto · faltan {faltantes.join(", ")}
+                    </span>
+                  );
+                })()}
 
                 {permisos.candidatos && (
                   <details className="candidato-herramientas">

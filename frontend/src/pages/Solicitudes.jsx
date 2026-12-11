@@ -15,7 +15,7 @@ import {
 } from "../utils/excel";
 
 function Solicitudes() {
-  const { solicitudes, avanzarEstado, revertirEstado, nombreCandidato, cargando } = useData();
+  const { solicitudes, avanzarEstado, revertirEstado, eliminarSolicitud, recargarDatos, nombreCandidato, cargando } = useData();
   const { permisos } = useAuth();
   const { mostrarToast } = useToast();
   const navigate = useNavigate();
@@ -53,6 +53,19 @@ function Solicitudes() {
       mostrarToast(error.message || "No se pudo cambiar el estado.", "error");
     } finally {
       setProcesandoCambio(false);
+    }
+  };
+
+  const confirmarEliminar = async (solicitud) => {
+    const seguro = window.confirm(
+      `¿Eliminar la solicitud #${solicitud.id} (${solicitud.cargo})?\n\nNo se puede deshacer. Si tiene una evaluación registrada, el sistema lo bloqueará.`
+    );
+    if (!seguro) return;
+    try {
+      await eliminarSolicitud(solicitud.id);
+      mostrarToast("Solicitud eliminada correctamente.", "success");
+    } catch (error) {
+      mostrarToast(error.message || "No se pudo eliminar la solicitud.", "error");
     }
   };
 
@@ -357,6 +370,9 @@ function Solicitudes() {
         description="Revisa estados, antecedentes y evaluaciones psicolaborales."
         actions={(
           <>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => recargarDatos && recargarDatos()}>
+              <i className="bi bi-arrow-clockwise me-1"></i>Actualizar
+            </button>
             <button type="button" className="btn btn-outline-secondary" onClick={exportarAExcel} disabled={solicitudesFiltradas.length === 0}>
               <i className="bi bi-file-earmark-excel me-1"></i>Exportar Excel
             </button>
@@ -476,6 +492,11 @@ function Solicitudes() {
                   {s.estado !== "Pendiente" && permisos.avanzar && (
                     <button type="button" className="solicitudes-accion solicitudes-accion--ver" onClick={() => abrirCambio(s, "revertir")} aria-label={`Revertir estado de la solicitud ${s.id}`}>
                       ← Revertir
+                    </button>
+                  )}
+                  {permisos.crearSolicitud && (
+                    <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => confirmarEliminar(s)} aria-label={`Eliminar solicitud ${s.id}`}>
+                      <i className="bi bi-trash me-1" aria-hidden="true"></i>Eliminar
                     </button>
                   )}
                   </div>

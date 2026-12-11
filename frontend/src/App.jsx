@@ -29,6 +29,7 @@ function PantallaCarga() {
       <i className="bi bi-water fs-1" style={{ color: "var(--turquesa)" }}></i>
       <div className="spinner-border" style={{ color: "var(--turquesa)" }} role="status"></div>
       <p className="text-dark fw-semibold mb-0">Cargando SGP Psicolaboral...</p>
+      <p className="text-muted small mb-0">Si es la primera visita, el servidor gratuito puede tardar hasta un minuto en despertar.</p>
     </div>
   );
 }

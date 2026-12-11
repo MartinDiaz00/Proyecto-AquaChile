@@ -15,6 +15,9 @@ const estado = {
   errorHistorial: null,
   errorCambio: null,
   cambios: [],
+  solicitudBorrableExiste: true,
+  tieneEvaluacion: false,
+  fallarDelete: false,
 };
 
 function instalarMocks() {
@@ -38,6 +41,16 @@ function instalarMocks() {
         if (sql.includes("INSERT INTO solicitudes")) {
           if (estado.fallarInsert) throw new Error("insert falló");
           return { rows: [estado.creada] };
+        }
+        if (sql.includes("SELECT id, cargo FROM solicitudes")) {
+          return { rows: estado.solicitudBorrableExiste ? [{ id: 21, cargo: "Buzo" }] : [] };
+        }
+        if (sql.includes("SELECT id FROM evaluaciones WHERE solicitud_id")) {
+          return { rows: estado.tieneEvaluacion ? [{ id: 9 }] : [] };
+        }
+        if (sql.startsWith("DELETE FROM solicitudes")) {
+          if (estado.fallarDelete) throw new Error("delete falló");
+          return { rows: [] };
         }
         throw new Error(`Consulta inesperada: ${sql}`);
       },
@@ -101,6 +114,9 @@ function reiniciar() {
   estado.errorHistorial = null;
   estado.errorCambio = null;
   estado.cambios = [];
+  estado.solicitudBorrableExiste = true;
+  estado.tieneEvaluacion = false;
+  estado.fallarDelete = false;
 }
 
 const CUERPO = {
@@ -218,4 +234,34 @@ test("historial y cambio de estado delegan en el servicio transaccional", async 
   assert.equal((await fetch(`${base}/99/historial`)).status, 404);
   estado.errorHistorial = new Error("genérico");
   assert.equal((await fetch(`${base}/4/historial`)).status, 500);
+});
+
+test("DELETE elimina sin evaluacion, bloquea con evaluacion y valida id/existencia", async (t) => {
+  reiniciar();
+  process.env.RESEND_TO_EMAIL = "equipo@aquachile.cl";
+  const base = await iniciarServidor(t);
+  const borrar = (ruta) => fetch(`${base}${ruta}`, { method: "DELETE" });
+
+  assert.equal((await borrar("/abc")).status, 400);
+
+  estado.solicitudBorrableExiste = false;
+  assert.equal((await borrar("/99")).status, 404);
+  reiniciar();
+
+  estado.tieneEvaluacion = true;
+  const bloqueada = await borrar("/21");
+  assert.equal(bloqueada.status, 409);
+  assert.match((await bloqueada.json()).error, /evaluaci/);
+  reiniciar();
+
+  const ok = await borrar("/21");
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { mensaje: "Solicitud eliminada correctamente.", id: 21 });
+
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(estado.notificaciones.length, 1);
+  assert.equal(estado.notificaciones[0].evento, "solicitud_eliminada");
+
+  estado.fallarDelete = true;
+  assert.equal((await borrar("/21")).status, 500);
 });

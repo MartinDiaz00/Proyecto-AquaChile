@@ -120,3 +120,14 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`Servidor corriendo en http://localhost:${PORT}`));
+
+// Keep-alive opcional para el plan gratuito de Render: despierta la instancia
+// cada 10 minutos con un ping al propio /health. Activar con KEEP_ALIVE=true.
+if (process.env.KEEP_ALIVE === "true") {
+  const urlBase = (process.env.RENDER_EXTERNAL_URL || "https://aqua-chile.onrender.com").replace(/\/$/, "");
+  const intervalo = setInterval(() => {
+    fetch(`${urlBase}/health`).catch(() => {});
+  }, 10 * 60 * 1000);
+  intervalo.unref?.();
+  console.log(`Keep-alive activo: ping a ${urlBase}/health cada 10 minutos.`);
+}

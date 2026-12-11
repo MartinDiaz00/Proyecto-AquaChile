@@ -31,8 +31,8 @@ Estado al 2026-12-08 (sesión de cierre EFT). Marca `[x]` solo lo verificado por
 
 ## Fase 1 completada (2026-12-08): cobertura ≥85 % por capa
 
-- [x] Backend **91,88 %** de líneas (127/127 pruebas; `test:coverage` con chequeo de umbral en exit 0).
-- [x] Frontend **92,3 %** de líneas con inclusión completa `all: true` (134/134 pruebas en 35 archivos; umbral `lines: 85` en `vite.config.js`). Detalle y metodología en `docs/INFORME_PRUEBAS.md`.
+- [x] Backend **91,97 %** de líneas (129/129 pruebas; `test:coverage` con chequeo de umbral en exit 0).
+- [x] Frontend **92,28 %** de líneas con inclusión completa `all: true` (136/136 pruebas en 35 archivos; umbral `lines: 85` en `vite.config.js`). Detalle y metodología en `docs/INFORME_PRUEBAS.md`.
 
 ## Perfil 360, IA revisable y bandeja operativa (2026-12-08)
 
@@ -40,6 +40,7 @@ Estado al 2026-12-08 (sesión de cierre EFT). Marca `[x]` solo lo verificado por
 - [x] **IA en el expediente:** pestaña IA con análisis de CV por citas, aceptación campo por campo (solo se escriben los campos aceptados vía el endpoint de edición existente), guía de entrevista generada y nota de proveedor/fallback. Sin puntajes ni descarte automático.
 - [x] **Bandeja operativa:** centro de notificaciones con pestañas Todas/No leídas, marcar leída/todas (migración 15: `notificaciones.leida_en`), navegación al caso relacionado y **buscador global Ctrl+K** (candidatos, solicitudes, ofertas y postulaciones según permisos de lectura de cada listado).
 - [x] **Correcciones contra la BD real:** cast `$1::varchar` en publicación de ofertas y migración 13 que alinea el CHECK de estado; ambas verificadas por HTTP en vivo (ver `docs/DECISIONES.md`).
+- [x] **Teléfono de formularios + borrar solicitud + perfiles completos (2026-12-10):** el validador acepta el móvil chileno con y sin `+` (`569…`, como llega desde Google Forms); `DELETE /api/solicitudes/:id` con bloqueo 409 si tiene evaluación y botón en la UI; Candidatos muestra chip Completo/Incompleto y filtro «Solo perfiles completos» activado por defecto; el webhook de Google Forms avisa `candidato_registrado` al equipo (ver `docs/GOOGLE_FORMS_CANDIDATOS.md`). Además, `apiFetch` reintenta una vez ante el arranque en frío de Render, los datos se recargan solos al volver a la pestaña y el backend puede activar `KEEP_ALIVE=true` para no dormir la instancia gratuita.
 - [x] Comandos reproducibles de pruebas/cobertura documentados en `README.md` («Pruebas y cobertura») y en `docs/INFORME_PRUEBAS.md`.
 
 ## Fases 2, 3 y 6 (2026-12-08)

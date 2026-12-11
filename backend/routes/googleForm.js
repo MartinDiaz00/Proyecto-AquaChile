@@ -8,6 +8,7 @@ const {
   esCorreoValido,
 } = require("../utils/texto");
 const { esTelefonoChileValido } = require("../utils/validaciones");
+const { notificarEventoProceso } = require("../services/notificaciones");
 
 const FAMILIAS_CARGO = new Set([
   "Profesional A",
@@ -105,7 +106,9 @@ function crearRouterGoogleForm({
   pool = poolPorDefecto,
   obtenerToken = () => process.env.GOOGLE_FORM_TOKEN,
   limitador = crearLimitador(),
+  notificar = null,
 } = {}) {
+  const notificarEvento = notificar || ((datos) => notificarEventoProceso({ db: pool, ...datos }));
   const router = express.Router();
 
   router.use(limitador);
@@ -153,6 +156,21 @@ function crearRouterGoogleForm({
       );
 
       if (resultado.rows[0]) {
+        // Aviso al equipo de reclutamiento sin bloquear la respuesta al formulario.
+        Promise.resolve()
+          .then(() => notificarEvento({
+            evento: "candidato_registrado",
+            destinatario: process.env.RESEND_TO_EMAIL,
+            asunto: `Nuevo candidato registrado: ${datos.nombre} — ${datos.cargo_postulado}`,
+            titulo: "Nuevo candidato registrado",
+            descripcion: "Se registró un nuevo candidato desde el formulario de Google Forms. Revísalo en la sección Candidatos.",
+            detalles: [
+              { etiqueta: "Nombre", valor: datos.nombre },
+              { etiqueta: "Cargo al que postula", valor: datos.cargo_postulado },
+              { etiqueta: "Familia de cargo", valor: datos.familia_cargo },
+            ],
+          }))
+          .catch((errorNotificacion) => console.error("No se pudo notificar el candidato nuevo:", errorNotificacion.message));
         return res.status(201).json({
           estado: "creado",
           mensaje: "Candidato creado correctamente.",

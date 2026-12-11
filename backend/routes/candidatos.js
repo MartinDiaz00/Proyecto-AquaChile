@@ -330,12 +330,21 @@ router.delete("/:id", requireRole("Administrador académico"), async (req, res) 
       await eliminarArchivo(archivo.drive_item_id);
     }
 
+    // Las postulaciones son registros independientes: se desvinculan del
+    // candidato (la FK es ON DELETE RESTRICT) en vez de bloquear el borrado.
+    await pool.query("UPDATE postulaciones SET candidato_id = NULL WHERE candidato_id = $1", [id]);
+
     await pool.query("DELETE FROM candidatos WHERE id = $1", [id]);
     res.json({ mensaje: "Candidato eliminado correctamente.", id });
   } catch (error) {
     console.error("Error eliminando candidato:", error);
     if (error instanceof GoogleDriveError) {
       return res.status(error.status).json({ error: error.message });
+    }
+    if (error.code === "23503") {
+      return res.status(409).json({
+        error: "No se puede eliminar: el candidato tiene registros asociados en otras secciones. Revísalos antes de borrarlo.",
+      });
     }
     res.status(500).json({ error: "No se pudo eliminar el candidato." });
   }

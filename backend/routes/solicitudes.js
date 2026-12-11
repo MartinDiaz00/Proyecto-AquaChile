@@ -173,4 +173,50 @@ router.patch("/:id/estado", requireRole(...GESTORES), async (req, res) => {
   }
 });
 
+router.delete("/:id", requireRole(...CREADORES), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ error: "ID de solicitud inválido." });
+  }
+  try {
+    const encontrada = await pool.query("SELECT id, cargo FROM solicitudes WHERE id = $1", [id]);
+    if (!encontrada.rows[0]) {
+      return res.status(404).json({ error: "Solicitud no encontrada." });
+    }
+    const conEvaluacion = await pool.query(
+      "SELECT id FROM evaluaciones WHERE solicitud_id = $1 LIMIT 1",
+      [id]
+    );
+    if (conEvaluacion.rows[0]) {
+      return res.status(409).json({
+        error: "No se puede eliminar: la solicitud tiene una evaluación registrada. Elimínala desde la evaluación o ciérrala en su lugar.",
+      });
+    }
+    await pool.query("DELETE FROM solicitudes WHERE id = $1", [id]);
+
+    // Aviso al equipo sin bloquear la respuesta; el historial de estados se conserva como auditoría.
+    Promise.resolve()
+      .then(() => notificarEventoProceso({
+        db: pool,
+        evento: "solicitud_eliminada",
+        destinatario: process.env.RESEND_TO_EMAIL,
+        entidadTipo: "solicitud",
+        entidadId: id,
+        asunto: `Solicitud eliminada #${id} — AquaChile`,
+        titulo: "Solicitud eliminada",
+        descripcion: "Se eliminó una solicitud de evaluación que no tenía evaluación registrada.",
+        detalles: [
+          { etiqueta: "Solicitud", valor: `#${id}` },
+          { etiqueta: "Cargo", valor: encontrada.rows[0].cargo || "" },
+        ],
+      }))
+      .catch((error) => console.error("No se pudo notificar la eliminación de solicitud:", error.message));
+
+    return res.json({ mensaje: "Solicitud eliminada correctamente.", id });
+  } catch (error) {
+    console.error("Error eliminando solicitud:", error);
+    return res.status(500).json({ error: "No se pudo eliminar la solicitud." });
+  }
+});
+
 module.exports = router;
