@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import AppLayout from "./AppLayout";
@@ -22,6 +22,11 @@ describe("layouts y StatusBadge", () => {
     apiFetch.mockResolvedValue({
       ok: true,
       safeJson: async () => [
+        {
+          id: 4, evento: "candidato_registrado", entidad_tipo: "candidato", entidad_id: "30",
+          asunto: "Nuevo candidato registrado: Usuario Testing 12 Diciembre — Jefatura",
+          destinatario: "equipo@aquachile.cl", estado: "enviada", leida_en: null, creado_en: "2026-12-08T11:00:00Z",
+        },
         {
           id: 3, evento: "postulacion_recibida_equipo", asunto: "Nueva persona postulante a Buzo · POST-000009",
           destinatario: "equipo@aquachile.cl", estado: "enviada", creado_en: "2026-12-08T10:00:00Z",
@@ -54,6 +59,12 @@ describe("layouts y StatusBadge", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Cerrar sesión/i }));
     expect(cerrarSesion).toHaveBeenCalled();
+
+    // El aviso de candidato nuevo tiene título propio y su clic navega a su expediente.
+    expect(screen.getByText("Nuevo candidato registrado")).toBeTruthy();
+    fireEvent.click(screen.getByText(/Nuevo candidato registrado: Usuario Testing/));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/notificaciones/4/leida", expect.objectContaining({ method: "PATCH" })));
+    await waitFor(() => expect(screen.queryByText(/Nuevo candidato registrado: Usuario Testing/)).toBeNull());
   });
 
   it("PublicLayout muestra marca, navegación pública, contenido y pie", () => {

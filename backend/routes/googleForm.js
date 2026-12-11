@@ -161,6 +161,8 @@ function crearRouterGoogleForm({
           .then(() => notificarEvento({
             evento: "candidato_registrado",
             destinatario: process.env.RESEND_TO_EMAIL,
+            entidadTipo: "candidato",
+            entidadId: resultado.rows[0].id,
             asunto: `Nuevo candidato registrado: ${datos.nombre} — ${datos.cargo_postulado}`,
             titulo: "Nuevo candidato registrado",
             descripcion: "Se registró un nuevo candidato desde el formulario de Google Forms. Revísalo en la sección Candidatos.",

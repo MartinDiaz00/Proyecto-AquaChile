@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../services/api";
 
 const TITULOS_POR_EVENTO = {
+  candidato_registrado: "Nuevo candidato registrado",
+  solicitud_eliminada: "Solicitud eliminada",
   postulacion_recibida: "Confirmación enviada al postulante",
   postulacion_recibida_equipo: "Nueva persona postulante",
   solicitud_creada: "Nueva solicitud creada",
@@ -22,6 +24,7 @@ function formatearFecha(valor) {
 }
 
 function destinoDe(item) {
+  if (item.entidad_tipo === "candidato" && item.entidad_id) return `/candidatos/${item.entidad_id}`;
   if (item.entidad_tipo === "solicitud" && item.entidad_id) return `/solicitudes/${item.entidad_id}`;
   if (item.entidad_tipo === "postulacion") return "/ofertas?vista=postulaciones";
   if (String(item.evento || "").startsWith("reunion")) return "/calendario";

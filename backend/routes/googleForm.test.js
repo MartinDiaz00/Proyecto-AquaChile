@@ -175,8 +175,11 @@ test("acepta telefono chileno sin + y avisa al equipo del candidato nuevo", asyn
     },
   });
   assert.equal(response.status, 201);
+  const cuerpo = await response.json();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(avisos.length, 1);
   assert.equal(avisos[0].evento, "candidato_registrado");
+  assert.equal(avisos[0].entidadTipo, "candidato");
+  assert.equal(avisos[0].entidadId, cuerpo.candidato.id);
   assert.match(avisos[0].asunto, /Nuevo candidato registrado: Candidato Formulario/);
 });
